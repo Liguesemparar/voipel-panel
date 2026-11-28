@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { PDFParse } from "pdf-parse";
+import { renderReportPdf } from "@/features/reports/pdf/render";
+import type { CallRow, ReportData, ReportLocation } from "@/features/reports/types";
+import { periodStartingIn } from "@/lib/time";
+
+const period = periodStartingIn(2026, 10, 1);
+
+const call = (i: number, amount = "0.300000"): CallRow => ({
+  connectTime: new Date(Date.UTC(2026, 9, 2, 12, 0, 0) + i * 60_000),
+  accountId: "55000000000490",
+  cli: "2155550161",
+  cld: `5521${String(900000000 + i)}`,
+  description: "2_BR-21_Outras-Cell",
+  seconds: 60,
+  amount,
+});
+
+function location(over: Partial<ReportLocation> = {}): ReportLocation {
+  return {
+    name: "Loja Centro",
+    iCustomer: 28518,
+    balance: "75.840000",
+    outgoing: [],
+    incoming: [],
+    adjustments: [],
+    credits: [],
+    totals: { calls: "0.000000", adjustments: "0.000000", subtotal: "0.000000" },
+    ...over,
+  };
+}
+
+function data(locations: ReportLocation[], totals: Partial<ReportData["totals"]> = {}): ReportData {
+  return {
+    client: { name: "Casa das Chaves" },
+    period,
+    dueDate: "2026-11-07",
+    generatedAt: new Date("2026-11-05T12:00:00Z"),
+    locations,
+    totals: { calls: "0.000000", adjustments: "0.000000", total: "0.000000", credits: "0.000000", ...totals },
+  };
+}
+
+async function textOf(pdf: Buffer): Promise<{ text: string; pages: number }> {
+  const parser = new PDFParse({ data: new Uint8Array(pdf) });
+  const res = await parser.getText();
+  await parser.destroy();
+  return { text: res.text, pages: res.total };
+}
+
+describe("renderReportPdf", () => {
+  it("gera um PDF com cliente, vencimento, totais e saldo", async () => {
+    const loc = location({
+      outgoing: [call(1, "9.500000")],
+      adjustments: [{ at: new Date("2026-10-03T18:49:00Z"), label: "2 LINHAS C/5 CANAIS - 09/2026", amount: "58.000000" }],
+      credits: [{ at: new Date("2026-10-03T18:50:00Z"), label: "Crédito manual", amount: "-80.000000" }],
+      totals: { calls: "9.500000", adjustments: "58.000000", subtotal: "67.500000" },
+    });
+    const pdf = await renderReportPdf(data([loc], { calls: "9.500000", adjustments: "58.000000", total: "67.500000", credits: "-80.000000" }));
+    expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+    const { text } = await textOf(pdf);
+    expect(text).toContain("Casa das Chaves");
+    expect(text).toContain("R$ 67,50");
+    expect(text).toContain("07/11/2026");
+    expect(text).toContain("R$ 75,84");
+    expect(text).toContain("2 LINHAS C/5 CANAIS - 09/2026");
+    expect(text).toContain("-R$ 80,00");
+  });
+
+  it("sem chamadas efetuadas mostra aviso e total R$ 0,00", async () => {
+    const pdf = await renderReportPdf(data([location({ incoming: [call(1, "0")] })]));
+    const { text } = await textOf(pdf);
+    expect(text).toContain("Nenhuma chamada efetuada no período");
+    expect(text).toContain("R$ 0,00");
+  });
+
+  it("4.000 linhas renderizam em menos de 30 s e paginam", async () => {
+    const outgoing = Array.from({ length: 4000 }, (_, i) => call(i));
+    const loc = location({ outgoing, totals: { calls: "1200.000000", adjustments: "0.000000", subtotal: "1200.000000" } });
+    const started = Date.now();
+    const pdf = await renderReportPdf(data([loc], { calls: "1200.000000", total: "1200.000000" }));
+    expect(Date.now() - started).toBeLessThan(30_000);
+    const { pages } = await textOf(pdf);
+    expect(pages).toBeGreaterThan(40);
+  }, 60_000);
+
+  it("locais pequenos dividem páginas: 16 locais com poucas chamadas cabem em até 5 páginas (eram 23)", async () => {
+    const locs = Array.from({ length: 16 }, (_, i) =>
+      location({
+        name: `Local ${i + 1}`,
+        iCustomer: 1000 + i,
+        balance: null,
+        outgoing: Array.from({ length: i % 4 }, (_, j) => call(j)),
+        incoming: i % 3 === 0 ? [call(1, "0")] : [],
+        totals: { calls: "1.000000", adjustments: "0.000000", subtotal: "1.000000" },
+      }),
+    );
+    const { pages, text } = await textOf(await renderReportPdf(data(locs)));
+    expect(pages).toBeLessThanOrEqual(5); // resumo + ~2.400 pt de conteúdo ≈ 4 páginas
+    for (let i = 1; i <= 16; i++) expect(text).toContain(`Local ${i}`);
+  });
+
+  it("continuação de tabela longa repete o cabeçalho e o título", async () => {
+    const loc = location({ outgoing: Array.from({ length: 130 }, (_, i) => call(i)), totals: { calls: "39.000000", adjustments: "0.000000", subtotal: "39.000000" } });
+    const { text } = await textOf(await renderReportPdf(data([loc])));
+    expect(text.match(/Conta \/ DID/g)!.length).toBeGreaterThanOrEqual(3);
+    expect(text).toContain("continuação");
+    expect(text).toContain("Subtotal de chamadas — Loja Centro");
+  });
+});
