@@ -22,13 +22,13 @@ export async function requireUser(): Promise<SessionUser> {
   }
 }
 
-/** Para a gestão de usuários: não-admin volta para /clients; sem sessão vai para /login. */
+/** Para a gestão de usuários: não-admin volta para o início; sem sessão vai para /login. */
 export async function requireAdmin(): Promise<SessionUser> {
   try {
     return await requireAdminSession(getAuth(), await headers());
   } catch (e) {
     if (e instanceof UnauthorizedError) redirect("/login");
-    if (e instanceof ForbiddenError) redirect("/clients");
+    if (e instanceof ForbiddenError) redirect("/");
     throw e;
   }
 }

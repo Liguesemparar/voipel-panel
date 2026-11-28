@@ -26,7 +26,7 @@ export default function LoginPage() {
     });
     setPending(false);
     if (error) return setError("E-mail ou senha inválidos.");
-    router.push("/clients");
+    router.push("/");
     router.refresh();
   }
 

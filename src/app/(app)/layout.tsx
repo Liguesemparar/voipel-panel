@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AppNav, SignOutButton } from "@/components/app-nav";
 import { Brand } from "@/components/brand";
 import { requireUser } from "@/lib/auth-server";
@@ -7,7 +8,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen md:grid md:grid-cols-[15.5rem_1fr]">
       <aside className="sticky top-0 hidden h-screen flex-col gap-6 bg-sidebar p-4 text-sidebar-foreground md:flex">
-        <Brand inverted className="px-1 pt-1" />
+        <Link href="/" aria-label="Início"><Brand inverted className="px-1 pt-1" /></Link>
         <div className="flex-1">
           <AppNav isAdmin={user.role === "admin"} />
         </div>
