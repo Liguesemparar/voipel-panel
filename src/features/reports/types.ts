@@ -1,0 +1,34 @@
+import type { Period } from "@/lib/time";
+
+export type CallRow = {
+  connectTime: Date;
+  accountId: string | null;
+  cli: string | null;
+  cld: string | null;
+  description: string | null;
+  seconds: number;
+  amount: string;
+};
+
+export type MoneyRow = { at: Date; label: string; amount: string };
+
+export type ReportLocation = {
+  name: string;
+  iCustomer: number;
+  /** Saldo disponível (−balance) — só pré-pagos; `null` caso contrário. */
+  balance: string | null;
+  outgoing: CallRow[];
+  incoming: CallRow[];
+  adjustments: MoneyRow[];
+  credits: MoneyRow[];
+  totals: { calls: string; adjustments: string; subtotal: string };
+};
+
+export type ReportData = {
+  client: { name: string };
+  period: Period;
+  dueDate: string;
+  generatedAt: Date;
+  locations: ReportLocation[];
+  totals: { calls: string; adjustments: string; total: string; credits: string };
+};

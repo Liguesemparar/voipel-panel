@@ -21,3 +21,12 @@ describe("formatBRL", () => {
     expect(formatBRL(v)).toBe(expected);
   });
 });
+
+import { negateMoney } from "@/lib/money";
+
+describe("negateMoney", () => {
+  it("inverte o sinal mantendo 6 casas", () => {
+    expect(negateMoney("-64.56")).toBe("64.560000");
+    expect(negateMoney("12.5")).toBe("-12.500000");
+  });
+});

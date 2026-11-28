@@ -15,3 +15,7 @@ export function formatBRL(value: string): string {
   const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   return `${negative ? "-" : ""}R$ ${grouped},${frac}`;
 }
+
+export function negateMoney(value: string): string {
+  return new Money(value).negated().toFixed(6);
+}
