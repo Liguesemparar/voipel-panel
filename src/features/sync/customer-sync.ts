@@ -1,0 +1,68 @@
+import { eq } from "drizzle-orm";
+import type { Db } from "@/db/client";
+import { poCustomers, syncState } from "@/db/schema";
+import type { PortaOneClient } from "@/lib/portaone/client";
+import { upsertXdrs } from "./upsert";
+
+export type SyncDeps = { db: Db; po: PortaOneClient; now?: () => Date };
+
+const OVERLAP_MS = 3 * 60 * 60 * 1000;
+
+function monthsAgo(d: Date, n: number): Date {
+  const r = new Date(d);
+  r.setUTCMonth(r.getUTCMonth() - n);
+  return r;
+}
+
+/**
+ * Sincroniza os XDRs de um customer. Sem `win`: incremental a partir do cursor (−3 h de
+ * sobreposição) ou 1 mês atrás, e só então avança o cursor. Com `win`: busca exatamente a janela
+ * e não mexe no cursor.
+ */
+export async function syncCustomerXdrs(
+  deps: SyncDeps,
+  iCustomer: number,
+  win?: { from: Date; to: Date },
+): Promise<{ fetched: number; upserted: number }> {
+  const { db, po } = deps;
+  const now = (deps.now ?? (() => new Date()))();
+  let from: Date;
+  let to: Date;
+  if (win) {
+    ({ from, to } = win);
+  } else {
+    const [state] = await db.select().from(syncState).where(eq(syncState.iCustomer, iCustomer));
+    from = state ? new Date(state.syncedTo.getTime() - OVERLAP_MS) : monthsAgo(now, 1);
+    to = now;
+  }
+  const list = await po.getXdrs({ iCustomer, from, to });
+  const upserted = await upsertXdrs(db, list);
+  if (!win) {
+    await db
+      .insert(syncState)
+      .values({ iCustomer, syncedTo: to })
+      .onConflictDoUpdate({ target: syncState.iCustomer, set: { syncedTo: to } });
+  }
+  return { fetched: list.length, upserted };
+}
+
+/** Atualiza o espelho local de customers do PortaOne. */
+export async function syncPoCustomers(deps: Pick<SyncDeps, "db" | "po">): Promise<number> {
+  const list = await deps.po.getCustomerList();
+  for (const c of list) {
+    const values = {
+      iCustomer: c.i_customer,
+      name: c.name,
+      companyname: c.companyname ?? null,
+      balance: Number(c.balance).toFixed(6),
+      billStatus: c.bill_status ?? null,
+      raw: c,
+      syncedAt: new Date(),
+    };
+    await deps.db
+      .insert(poCustomers)
+      .values(values)
+      .onConflictDoUpdate({ target: poCustomers.iCustomer, set: { ...values } });
+  }
+  return list.length;
+}
