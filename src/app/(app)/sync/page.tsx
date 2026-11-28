@@ -11,6 +11,7 @@ import { accessLocations, clients, syncRuns, syncState } from "@/db/schema";
 import { requireUser } from "@/lib/auth-server";
 import { formatSaoPaulo } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { LoadHistoryButton } from "../dashboard/load-history-button";
 import { syncNowAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -39,13 +40,16 @@ export default async function SyncPage() {
     <div className="space-y-6">
       <PageHeader
         title="Sincronização"
-        description="Os dados do PortaOne são atualizados de hora em hora e, de novo, na hora de gerar cada relatório."
+        description="Os dados do PortaOne são atualizados de hora em hora e, de novo, na hora de gerar cada relatório. “Carregar histórico” busca tudo desde o dia 1º do mês anterior para os locais que ainda não têm."
         actions={
-          <form action={syncNowAction}>
-            <Button type="submit" size="lg" className="h-9 px-4">
-              <RefreshCw /> Sincronizar agora
-            </Button>
-          </form>
+          <div className="flex gap-2">
+            <LoadHistoryButton size="lg" />
+            <form action={syncNowAction}>
+              <Button type="submit" size="lg" className="h-9 px-4">
+                <RefreshCw /> Sincronizar agora
+              </Button>
+            </form>
+          </div>
         }
       />
 

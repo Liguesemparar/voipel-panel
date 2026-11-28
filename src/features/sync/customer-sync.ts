@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { poCustomers, syncState } from "@/db/schema";
+import { accessLocations, poCustomers, syncState } from "@/db/schema";
+import { previousMonthStart } from "@/lib/time";
 import type { PortaOneClient } from "@/lib/portaone/client";
 import { upsertXdrs } from "./upsert";
 
@@ -8,15 +9,9 @@ export type SyncDeps = { db: Db; po: PortaOneClient; now?: () => Date };
 
 const OVERLAP_MS = 3 * 60 * 60 * 1000;
 
-function monthsAgo(d: Date, n: number): Date {
-  const r = new Date(d);
-  r.setUTCMonth(r.getUTCMonth() - n);
-  return r;
-}
-
 /**
  * Sincroniza os XDRs de um customer. Sem `win`: incremental a partir do cursor (−3 h de
- * sobreposição) ou 1 mês atrás, e só então avança o cursor. Com `win`: busca exatamente a janela
+ * sobreposição) ou do dia 1º do mês anterior, e só então avança o cursor. Com `win`: busca exatamente a janela
  * e não mexe no cursor.
  */
 export async function syncCustomerXdrs(
@@ -32,11 +27,16 @@ export async function syncCustomerXdrs(
     ({ from, to } = win);
   } else {
     const [state] = await db.select().from(syncState).where(eq(syncState.iCustomer, iCustomer));
-    from = state ? new Date(state.syncedTo.getTime() - OVERLAP_MS) : monthsAgo(now, 1);
+    from = state ? new Date(state.syncedTo.getTime() - OVERLAP_MS) : previousMonthStart(now);
     to = now;
   }
   const list = await po.getXdrs({ iCustomer, from, to });
   const upserted = await upsertXdrs(db, list);
+  // A cobertura do histórico só cresce depois de uma sincronização bem-sucedida (nunca encolhe).
+  await db
+    .update(accessLocations)
+    .set({ firstSyncedFrom: sql`least(coalesce(${accessLocations.firstSyncedFrom}, ${from.toISOString()}::timestamptz), ${from.toISOString()}::timestamptz)` })
+    .where(eq(accessLocations.iCustomer, iCustomer));
   if (!win) {
     await db
       .insert(syncState)

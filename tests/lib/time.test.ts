@@ -5,6 +5,7 @@ import {
   formatSaoPaulo,
   fromApiUtc,
   periodStartingIn,
+  previousMonthStart,
   toApiUtc,
 } from "@/lib/time";
 
@@ -54,5 +55,19 @@ describe("formatDuration", () => {
     [0, "0:00:00"],
   ])("%i s → %s", (s, expected) => {
     expect(formatDuration(s)).toBe(expected);
+  });
+});
+
+describe("previousMonthStart", () => {
+  it("00:00 BRT do dia 1º do mês anterior (como instante UTC)", () => {
+    expect(previousMonthStart(new Date("2026-11-28T15:00:00Z")).toISOString()).toBe("2026-10-01T03:00:00.000Z");
+  });
+
+  it("às 01:00 BRT do dia 1º (ainda 'ontem' em UTC) já conta o mês novo", () => {
+    expect(previousMonthStart(new Date("2026-12-01T04:00:00Z")).toISOString()).toBe("2026-11-01T03:00:00.000Z");
+  });
+
+  it("virada de ano", () => {
+    expect(previousMonthStart(new Date("2027-01-10T15:00:00Z")).toISOString()).toBe("2026-12-01T03:00:00.000Z");
   });
 });

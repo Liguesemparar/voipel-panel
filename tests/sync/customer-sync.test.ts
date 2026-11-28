@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { poCustomers, syncState, xdrs } from "@/db/schema";
+import { accessLocations, clients, poCustomers, syncState, xdrs } from "@/db/schema";
 import { syncCustomerXdrs, syncPoCustomers } from "@/features/sync/customer-sync";
 import type { PortaOneClient } from "@/lib/portaone/client";
 import type { PoCustomer, PoXdr } from "@/lib/portaone/types";
@@ -59,10 +59,10 @@ describe("syncCustomerXdrs", () => {
     expect(row.chargedAmount).toBe("0.290000");
   });
 
-  it("sem cursor busca 1 mês para trás; depois usa synced_to − 3h", async () => {
+  it("sem cursor busca desde o dia 1º do mês anterior; depois usa synced_to − 3h", async () => {
     const first = fakePo(sample);
     await syncCustomerXdrs({ db: t.db, po: first.po, now: () => NOW }, 28518);
-    expect(first.calls[0].from.toISOString()).toBe("2026-10-28T15:00:00.000Z");
+    expect(first.calls[0].from.toISOString()).toBe("2026-10-01T03:00:00.000Z");
     expect(first.calls[0].to.toISOString()).toBe(NOW.toISOString());
     const [state] = await t.db.select().from(syncState).where(eq(syncState.iCustomer, 28518));
     expect(state.syncedTo.toISOString()).toBe(NOW.toISOString());
@@ -85,6 +85,42 @@ describe("syncCustomerXdrs", () => {
     await syncCustomerXdrs({ db: t.db, po, now: () => NOW }, 28518, win);
     expect(calls[0]).toMatchObject({ iCustomer: 28518, ...win });
     expect(await t.db.select().from(syncState)).toHaveLength(0);
+  });
+});
+
+describe("cobertura do histórico (access_locations.first_synced_from)", () => {
+  async function linked(firstSyncedFrom: Date | null) {
+    await t.db.insert(poCustomers).values({ iCustomer: 28518, name: "Pre - X" });
+    const [c] = await t.db.insert(clients).values({ name: "C" }).returning();
+    await t.db.insert(accessLocations).values({ clientId: c.id, name: "Loja", iCustomer: 28518, firstSyncedFrom });
+  }
+  const coverage = async () => (await t.db.select().from(accessLocations))[0].firstSyncedFrom;
+
+  it("uma sincronização com janela anterior à cobertura atual amplia a cobertura", async () => {
+    await linked(new Date("2026-10-28T15:00:00Z"));
+    const win = { from: new Date("2026-10-01T03:00:00Z"), to: new Date("2026-11-28T15:00:00Z") };
+    await syncCustomerXdrs({ db: t.db, po: fakePo([]).po, now: () => NOW }, 28518, win);
+    expect((await coverage())!.toISOString()).toBe("2026-10-01T03:00:00.000Z");
+  });
+
+  it("janela posterior à cobertura não a encolhe", async () => {
+    await linked(new Date("2026-10-01T03:00:00Z"));
+    const win = { from: new Date("2026-11-20T03:00:00Z"), to: NOW };
+    await syncCustomerXdrs({ db: t.db, po: fakePo([]).po, now: () => NOW }, 28518, win);
+    expect((await coverage())!.toISOString()).toBe("2026-10-01T03:00:00.000Z");
+  });
+
+  it("sem cobertura registrada, a primeira sincronização bem-sucedida a define", async () => {
+    await linked(null);
+    await syncCustomerXdrs({ db: t.db, po: fakePo([]).po, now: () => NOW }, 28518);
+    expect((await coverage())!.toISOString()).toBe("2026-10-01T03:00:00.000Z");
+  });
+
+  it("sincronização que falha não altera a cobertura", async () => {
+    await linked(new Date("2026-10-28T15:00:00Z"));
+    const win = { from: new Date("2026-10-01T03:00:00Z"), to: NOW };
+    await expect(syncCustomerXdrs({ db: t.db, po: fakePo([], { failWith: new Error("fora") }).po, now: () => NOW }, 28518, win)).rejects.toThrow();
+    expect((await coverage())!.toISOString()).toBe("2026-10-28T15:00:00.000Z");
   });
 });
 

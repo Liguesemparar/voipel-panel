@@ -40,3 +40,8 @@ export function formatDuration(seconds: number): string {
   const s = seconds % 60;
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
+
+/** 00:00 (BRT) do dia 1º do mês anterior ao de `now`, como instante UTC. Início do histórico que o dashboard precisa. */
+export function previousMonthStart(now: Date): Date {
+  return DateTime.fromJSDate(now, { zone: ZONE }).startOf("month").minus({ months: 1 }).toUTC().toJSDate();
+}

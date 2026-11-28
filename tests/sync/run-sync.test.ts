@@ -141,4 +141,36 @@ describe("runSync", () => {
     expect(stale?.finishedAt).not.toBeNull();
     expect(JSON.stringify(stale?.errors)).toContain("interrompida");
   });
+
+  it("onlyMissingHistory: só sincroniza locais cuja cobertura começa depois do início da janela", async () => {
+    const all = [1, 2, 3];
+    await t.db.insert(poCustomers).values(all.map((i) => ({ iCustomer: i, name: `Customer ${i}` })));
+    const [c] = await t.db.insert(clients).values({ name: "Cliente" }).returning();
+    await t.db.insert(accessLocations).values([
+      { clientId: c.id, name: "completo", iCustomer: 1, firstSyncedFrom: new Date("2026-10-01T03:00:00Z") },
+      { clientId: c.id, name: "parcial", iCustomer: 2, firstSyncedFrom: new Date("2026-10-28T15:00:00Z") },
+      { clientId: c.id, name: "desconhecido", iCustomer: 3, firstSyncedFrom: null },
+    ]);
+    const seen: number[] = [];
+    const win = { from: new Date("2026-10-01T03:00:00Z"), to: NOW };
+    const res = await runSync(
+      { db: t.db, po: po(async (i) => (seen.push(i), []), all), now: () => NOW },
+      { kind: "backfill", window: win, onlyMissingHistory: true },
+    );
+    expect(seen.sort()).toEqual([2, 3]);
+    expect(res.skipped).toBe(false);
+  });
+
+  it("depois de carregar o histórico, repetir a ação não busca mais nada", async () => {
+    const all = [1];
+    await t.db.insert(poCustomers).values({ iCustomer: 1, name: "Customer 1" });
+    const [c] = await t.db.insert(clients).values({ name: "Cliente" }).returning();
+    await t.db.insert(accessLocations).values({ clientId: c.id, name: "L", iCustomer: 1, firstSyncedFrom: new Date("2026-10-28T15:00:00Z") });
+    const win = { from: new Date("2026-10-01T03:00:00Z"), to: NOW };
+    const seen: number[] = [];
+    const deps = { db: t.db, po: po(async (i) => (seen.push(i), []), all), now: () => NOW };
+    await runSync(deps, { kind: "backfill", window: win, onlyMissingHistory: true });
+    await runSync(deps, { kind: "backfill", window: win, onlyMissingHistory: true });
+    expect(seen).toEqual([1]); // só na primeira vez: a cobertura passou a incluir o início da janela
+  });
 });

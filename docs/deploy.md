@@ -49,7 +49,7 @@ O plano Hobby da Vercel não tem cron de hora em hora, então um job externo cha
 - **Agenda:** de hora em hora (`0 * * * *`)
 - O endpoint responde **202 imediatamente** e termina o trabalho em segundo plano (limite de 300 s por execução); falhas aparecem em **Sincronização** no painel. Sem o cabeçalho correto a resposta é 401.
 
-Só os customers **vinculados a um local** são sincronizados. Ao vincular um local novo, o painel dispara um backfill de 1 mês.
+Só os customers **vinculados a um local** são sincronizados. Ao vincular um local novo, o painel dispara um backfill desde o **dia 1º do mês anterior** (o dashboard compara mês atual × anterior). Para locais já vinculados com histórico menor, use **Carregar histórico** em Sincronização ou no aviso do dashboard.
 
 ## 5. Primeira vez
 

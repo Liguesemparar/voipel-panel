@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { accessLocations, syncRuns } from "@/db/schema";
 import { syncCustomerXdrs, syncPoCustomers, type SyncDeps } from "./customer-sync";
 
@@ -6,6 +6,8 @@ export type RunSyncOptions = {
   kind: "hourly" | "on-demand" | "backfill";
   iCustomers?: number[];
   window?: { from: Date; to: Date };
+  /** Com `window`: só locais cuja cobertura de histórico começa depois do início da janela (ou é desconhecida). */
+  onlyMissingHistory?: boolean;
   budgetMs?: number;
   concurrency?: number;
 };
@@ -60,7 +62,14 @@ export async function runSync(deps: SyncDeps, opts: RunSyncOptions): Promise<Run
       const rows = await db
         .selectDistinct({ iCustomer: accessLocations.iCustomer })
         .from(accessLocations)
-        .where(opts.iCustomers ? inArray(accessLocations.iCustomer, opts.iCustomers) : undefined)
+        .where(
+          and(
+            opts.iCustomers ? inArray(accessLocations.iCustomer, opts.iCustomers) : undefined,
+            opts.onlyMissingHistory && opts.window
+              ? or(isNull(accessLocations.firstSyncedFrom), gt(accessLocations.firstSyncedFrom, opts.window.from))
+              : undefined,
+          ),
+        )
         .orderBy(asc(accessLocations.iCustomer));
       const queue = rows.map((r) => r.iCustomer);
       const startedAt = now().getTime();

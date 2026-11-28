@@ -16,6 +16,7 @@ import {
 } from "@/features/clients/service";
 import { runInBackground } from "@/lib/background";
 import { requireUser } from "@/lib/auth-server";
+import { previousMonthStart } from "@/lib/time";
 
 export type ActionState = { error?: string; ok?: boolean };
 
@@ -68,9 +69,7 @@ export async function addLocationAction(clientId: string, form: FormData): Promi
         onLinked: (i) =>
           runInBackground(() => {
             const to = new Date();
-            const from = new Date(to);
-            from.setUTCMonth(from.getUTCMonth() - 1);
-            return runSync(buildSyncDeps(), { kind: "backfill", iCustomers: [i], window: { from, to } });
+            return runSync(buildSyncDeps(), { kind: "backfill", iCustomers: [i], window: { from: previousMonthStart(to), to } });
           }),
       },
     );

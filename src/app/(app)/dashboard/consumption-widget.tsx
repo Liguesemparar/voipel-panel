@@ -1,16 +1,22 @@
-import { BarChart3, TrendingDown, TrendingUp } from "lucide-react";
+import { AlertTriangle, BarChart3, TrendingDown, TrendingUp } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDb } from "@/db/client";
 import { dailyConsumption } from "@/features/dashboard/consumption";
+import { historyCoverage } from "@/features/sync/history";
+import { formatSaoPaulo, previousMonthStart } from "@/lib/time";
 import { formatBRL } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { ConsumptionChart, type ChartDay } from "./consumption-chart";
+import { LoadHistoryButton } from "./load-history-button";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export async function ConsumptionWidget() {
-  const d = await dailyConsumption(getDb());
+  const now = new Date();
+  const d = await dailyConsumption(getDb(), now);
+  const since = previousMonthStart(now);
+  const coverage = await historyCoverage(getDb(), since);
   const empty = Number(d.current.total) === 0 && Number(d.previous.total) === 0;
 
   const days = Math.max(d.current.points.length, d.previous.points.length);
@@ -72,6 +78,18 @@ export async function ConsumptionWidget() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {coverage.missing > 0 && (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+              <p className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <span>
+                  {coverage.missing === coverage.total ? "Nenhum local tem" : `${coverage.missing} de ${coverage.total} locais não têm`} o histórico completo desde{" "}
+                  {formatSaoPaulo(since).slice(0, 10)}: o consumo de {d.previous.label} pode estar incompleto no gráfico.
+                </span>
+              </p>
+              <LoadHistoryButton />
+            </div>
+          )}
           <ConsumptionChart data={data} currentLabel={cap(d.current.label)} previousLabel={cap(d.previous.label)} />
           <p className="text-xs text-muted-foreground">
             O último ponto do mês atual é o dia de hoje, ainda em andamento: o valor sobe a cada sincronização (de hora em hora). Os dias seguem o horário de Brasília.
