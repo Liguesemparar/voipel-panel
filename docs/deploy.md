@@ -1,0 +1,62 @@
+# Deploy e operação
+
+Painel interno `voipel-panel` na Vercel (plano Hobby) + Postgres do Marketplace da Vercel (Neon) + cron-job.org.
+
+## 1. Banco de dados (produção)
+
+1. No projeto da Vercel: **Storage → Create Database → Neon (Marketplace)**. A integração injeta `DATABASE_URL` (e variantes) no projeto.
+2. Traga as variáveis para a máquina e aplique as migrations:
+   ```bash
+   vercel env pull .env.production.local
+   DATABASE_URL="$(grep ^DATABASE_URL= .env.production.local | cut -d= -f2- | tr -d '"')" npm run db:migrate
+   ```
+   (`.env*.local` está no `.gitignore`.) Repita o `db:migrate` a cada release que traga migration nova.
+
+## 2. Variáveis de ambiente (Vercel → Settings → Environment Variables)
+
+| Variável | Valor |
+|---|---|
+| `DATABASE_URL` | injetada pela integração Neon |
+| `PORTAONE_BASE_URL` | `https://<host-do-portaone>:8442` (interface Reseller; a API é `/rest/...`) |
+| `PORTAONE_LOGIN` | login do usuário de API |
+| `PORTAONE_API_TOKEN` | "Token de API" do usuário (tela *web_self_care*) — usado no `Session/login` no lugar da senha |
+| `CRON_SECRET` | segredo longo e aleatório (`openssl rand -hex 32`) |
+| `BETTER_AUTH_SECRET` | segredo ≥ 32 caracteres (`openssl rand -hex 32`) |
+| `BETTER_AUTH_URL` | URL pública do painel, ex.: `https://painel.seudominio.com.br` |
+
+**Antes de produção:** gere um **novo** token de API (o de desenvolvimento circulou em conversa) e use um usuário de API **somente leitura** — o painel nunca escreve no PortaOne. Troque também qualquer senha que tenha sido compartilhada.
+
+## 3. Usuários da equipe
+
+Não há cadastro público. Crie cada usuário apontando para o banco de produção:
+
+```bash
+DATABASE_URL=... BETTER_AUTH_SECRET=... npm run user:create -- pessoa@empresa.com "senha-forte" "Nome da Pessoa"
+```
+
+## 4. Sincronização horária (cron-job.org)
+
+O plano Hobby da Vercel não tem cron de hora em hora, então um job externo chama o endpoint:
+
+- **URL:** `https://<painel>/api/cron/sync`
+- **Método:** `POST` (GET também funciona)
+- **Cabeçalho:** `Authorization: Bearer <CRON_SECRET>`
+- **Agenda:** de hora em hora (`0 * * * *`)
+- O endpoint responde **202 imediatamente** e termina o trabalho em segundo plano (limite de 300 s por execução); falhas aparecem em **Sincronização** no painel. Sem o cabeçalho correto a resposta é 401.
+
+Só os customers **vinculados a um local** são sincronizados. Ao vincular um local novo, o painel dispara um backfill de 1 mês.
+
+## 5. Primeira vez
+
+1. Entre no painel → **Clientes → Novo cliente** (dia inicial do período e dias até o vencimento).
+2. No cliente, **Atualizar lista do PortaOne** e vincule cada customer a um local.
+3. **Relatórios** → cliente + período → prévia → **Baixar PDF** (os dados do período são atualizados no PortaOne antes de gerar; se o PortaOne estiver fora do ar, nenhum PDF é gerado).
+4. REDE MODELO: lance o ajuste dos DIDs como *Credit Adjustment* no PortaOne **antes** de gerar o relatório — o painel só mostra valores que existem no PortaOne.
+
+## 6. Conferência
+
+```bash
+npm test            # testes unitários e de integração (precisa do Postgres local: docker compose up -d)
+npm run verify:live # sincroniza do PortaOne real para um banco descartável e confere com as planilhas de out/2026
+npm run build
+```
