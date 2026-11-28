@@ -10,9 +10,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx scripts/migrate.ts",
-    "user:create": "tsx scripts/create-user.ts",
-    "verify:live": "tsx scripts/verify-live.ts"
+    "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
+    "user:create": "tsx --env-file-if-exists=.env.local scripts/create-user.ts",
+    "verify:live": "tsx --env-file-if-exists=.env.local scripts/verify-live.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
