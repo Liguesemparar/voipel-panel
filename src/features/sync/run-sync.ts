@@ -26,8 +26,21 @@ export async function runSync(deps: SyncDeps, opts: RunSyncOptions): Promise<Run
   const now = deps.now ?? (() => new Date());
   const lockClient = await db.$client.connect();
   try {
-    const got = await lockClient.query("select pg_try_advisory_lock($1) as ok", [LOCK_KEY]);
+    // Lock transacional: vale também atrás de pooler em modo transação (ex.: Neon), onde um lock de
+    // sessão poderia vazar para outra conexão. A transação fica aberta (ociosa) até o fim da execução.
+    await lockClient.query("begin");
+    const got = await lockClient.query("select pg_try_advisory_xact_lock($1) as ok", [LOCK_KEY]);
     if (!got.rows[0].ok) return { skipped: true, fetched: 0, upserted: 0, errors: [] };
+
+    // Com o lock em mãos, qualquer execução ainda 'em andamento' é resto de uma função que morreu.
+    await db
+      .update(syncRuns)
+      .set({
+        status: "error",
+        finishedAt: now(),
+        errors: [{ iCustomer: 0, message: "execução interrompida (a função foi encerrada antes de terminar)" }],
+      })
+      .where(eq(syncRuns.status, "running"));
 
     const [run] = await db.insert(syncRuns).values({ kind: opts.kind }).returning();
     const errors: RunSyncResult["errors"] = [];
@@ -83,7 +96,7 @@ export async function runSync(deps: SyncDeps, opts: RunSyncOptions): Promise<Run
       throw e;
     }
   } finally {
-    await lockClient.query("select pg_advisory_unlock($1)", [LOCK_KEY]).catch(() => {});
+    await lockClient.query("rollback").catch(() => {}); // libera o lock transacional
     lockClient.release();
   }
 }

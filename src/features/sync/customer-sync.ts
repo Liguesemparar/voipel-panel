@@ -46,6 +46,13 @@ export async function syncCustomerXdrs(
   return { fetched: list.length, upserted };
 }
 
+const CREDENTIAL_KEY = /pass(word)?|token|secret/i;
+
+/** O registro bruto do customer pode trazer credenciais de self-care; elas nunca vão para o nosso banco. */
+function withoutCredentials(c: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(c).filter(([k]) => !CREDENTIAL_KEY.test(k)));
+}
+
 /** Atualiza o espelho local de customers do PortaOne. */
 export async function syncPoCustomers(deps: Pick<SyncDeps, "db" | "po">): Promise<number> {
   const list = await deps.po.getCustomerList();
@@ -54,9 +61,9 @@ export async function syncPoCustomers(deps: Pick<SyncDeps, "db" | "po">): Promis
       iCustomer: c.i_customer,
       name: c.name,
       companyname: c.companyname ?? null,
-      balance: Number(c.balance).toFixed(6),
+      balance: c.balance == null || Number.isNaN(Number(c.balance)) ? null : Number(c.balance).toFixed(6),
       billStatus: c.bill_status ?? null,
-      raw: c,
+      raw: withoutCredentials(c),
       syncedAt: new Date(),
     };
     await deps.db

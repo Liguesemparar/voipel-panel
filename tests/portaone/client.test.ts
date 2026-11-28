@@ -111,4 +111,13 @@ describe("leitura de dados", () => {
     expect(xdrCalls[1].body.params.offset).toBe(1000);
     expect(xdrCalls[0].body.params).not.toHaveProperty("show_unsuccessful");
   });
+
+  it("requisição que não responde estoura o timeout e vira PortaOneError", async () => {
+    const hang = ((_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+      })) as unknown as typeof fetch;
+    const po = createPortaOneClient({ ...opts(hang), timeoutMs: 30 });
+    await expect(po.getCustomerList()).rejects.toMatchObject({ name: "PortaOneError", faultcode: "Client.Timeout" });
+  });
 });

@@ -83,6 +83,7 @@ export async function buildReportData(
     };
   });
 
+  const other = rows.filter((r) => r.kind === "other" && Number(r.chargedAmount) !== 0);
   const calls = sumMoney(locations.map((l) => l.totals.calls));
   const adjustments = sumMoney(locations.map((l) => l.totals.adjustments));
   return {
@@ -97,5 +98,6 @@ export async function buildReportData(
       total: sumMoney([calls, adjustments]),
       credits: sumMoney(locations.flatMap((l) => l.credits.map((c) => c.amount))),
     },
+    unclassified: { count: other.length, total: sumMoney(other.map((r) => r.chargedAmount)) },
   };
 }

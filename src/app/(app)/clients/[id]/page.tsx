@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth-server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -25,6 +26,7 @@ export default async function ClientPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ q?: string; erro?: string }>;
 }) {
+  await requireUser();
   const { id } = await params;
   const { q, erro } = await searchParams;
   const db = getDb();

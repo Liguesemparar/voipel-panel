@@ -1,10 +1,12 @@
+import { requireUser } from "@/lib/auth-server";
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/db/client";
-import { clients } from "@/db/schema";
+import { accessLocations, clients } from "@/db/schema";
 import { buildReportData } from "@/features/reports/build-report";
+import { partialCoverage } from "@/features/reports/coverage";
 import { selectablePeriods } from "@/features/reports/generate";
 import { formatBRL } from "@/lib/money";
 import { periodStartingIn } from "@/lib/time";
@@ -13,6 +15,7 @@ import { DownloadButton } from "./download-button";
 export const dynamic = "force-dynamic";
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ client?: string; period?: string }> }) {
+  await requireUser();
   const { client: clientId, period: periodParam } = await searchParams;
   const db = getDb();
   const all = await db.select().from(clients).where(eq(clients.active, true)).orderBy(asc(clients.name));
@@ -28,6 +31,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           balances: new Map(),
         })
       : null;
+
+  const partial =
+    client && chosen
+      ? partialCoverage(
+          periodStartingIn(chosen.year, chosen.month, client.periodStartDay),
+          await db
+            .select({ name: accessLocations.name, firstSyncedFrom: accessLocations.firstSyncedFrom })
+            .from(accessLocations)
+            .where(eq(accessLocations.clientId, client.id)),
+        )
+      : [];
 
   return (
     <div className="space-y-6">
@@ -70,6 +84,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <p className="text-sm text-muted-foreground">
             Valores já sincronizados (podem estar até 1 h atrás). Ao baixar, os dados são atualizados no PortaOne antes de gerar o PDF.
           </p>
+          {preview.unclassified.count > 0 && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              Há {preview.unclassified.count} lançamento(s) de tipo não reconhecido no período ({formatBRL(preview.unclassified.total)}) que
+              não entram no total. Confira no PortaOne antes de enviar o extrato.
+            </p>
+          )}
+          {partial.length > 0 && (
+            <p className="text-sm text-amber-600">
+              O histórico de {partial.join(", ")} só foi sincronizado a partir de depois do início deste período; a prévia pode estar incompleta.
+              Ao baixar, o período inteiro é buscado no PortaOne.
+            </p>
+          )}
           {preview.locations.length === 0 ? (
             <p className="text-sm text-destructive">Este cliente não tem locais vinculados.</p>
           ) : (

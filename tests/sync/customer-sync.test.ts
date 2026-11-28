@@ -97,4 +97,41 @@ describe("syncPoCustomers", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ iCustomer: 28518, balance: "-65.160000" });
   });
+
+  it("não guarda senhas/tokens do customer no campo raw", async () => {
+    const po: PortaOneClient = {
+      async getCustomerList() {
+        return [{ i_customer: 7, name: "X", balance: 0, password: "segredo", self_care_token: "t0k", login: "x" } as PoCustomer];
+      },
+      async getCustomerInfo() {
+        throw new Error("não usado");
+      },
+      async getXdrs() {
+        return [];
+      },
+    };
+    await syncPoCustomers({ db: t.db, po });
+    const [row] = await t.db.select().from(poCustomers);
+    const raw = row.raw as Record<string, unknown>;
+    expect(raw).not.toHaveProperty("password");
+    expect(raw).not.toHaveProperty("self_care_token");
+    expect(raw).toMatchObject({ i_customer: 7, name: "X", login: "x" });
+  });
+
+  it("balance ausente não vira 'NaN' no banco", async () => {
+    const po: PortaOneClient = {
+      async getCustomerList() {
+        return [{ i_customer: 8, name: "Sem saldo" } as unknown as PoCustomer];
+      },
+      async getCustomerInfo() {
+        throw new Error("não usado");
+      },
+      async getXdrs() {
+        return [];
+      },
+    };
+    await syncPoCustomers({ db: t.db, po });
+    const [row] = await t.db.select().from(poCustomers);
+    expect(row.balance).toBeNull();
+  });
 });

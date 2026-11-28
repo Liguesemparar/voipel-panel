@@ -1,0 +1,25 @@
+{
+  "cases": [
+    {
+      "name": "Cliente Exemplo (out/2026)",
+      "startDay": 1,
+      "year": 2026,
+      "month": 10,
+      "locs": [
+        {
+          "iCustomer": 12345,
+          "name": "Matriz",
+          "calls": "10.00"
+        }
+      ],
+      "expect": {
+        "outgoing": 42,
+        "incoming": 100,
+        "calls": "10.00",
+        "adjustments": "58.00",
+        "total": "68.00",
+        "pdfContains": "R$ 68,00"
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { accessLocations, clients, poCustomers, syncRuns, syncState, xdrs } from "@/db/schema";
 import { runSync } from "@/features/sync/run-sync";
 import type { PortaOneClient } from "@/lib/portaone/client";
@@ -112,5 +112,33 @@ describe("runSync", () => {
     );
     expect(seen).toEqual([2]);
     expect(await t.db.select().from(syncState)).toHaveLength(0);
+  });
+
+  it("o lock é transacional (seguro atrás de pooler em modo transação, como o do Neon)", async () => {
+    const all = await seed([1]);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const slow = po(async (i) => (await gate, [xdrFor(i)]), all);
+    const running = runSync({ db: t.db, po: slow, now: () => NOW }, { kind: "hourly" });
+    await new Promise((r) => setTimeout(r, 200));
+    const act = await t.db.execute(
+      sql`select query from pg_stat_activity where datname = current_database() and state = 'idle in transaction'`,
+    );
+    expect(act.rows.some((r) => /pg_try_advisory_xact_lock/.test((r as { query: string }).query))).toBe(true);
+    release();
+    await running;
+    const free = await runSync({ db: t.db, po: po(async () => [], all), now: () => NOW }, { kind: "hourly" });
+    expect(free.skipped).toBe(false);
+  });
+
+  it("execuções 'em andamento' deixadas por uma função morta são marcadas como erro ao assumir o lock", async () => {
+    const all = await seed([1]);
+    await t.db.insert(syncRuns).values({ kind: "hourly", status: "running", startedAt: new Date("2026-11-28T10:00:00Z") });
+    await runSync({ db: t.db, po: po(async () => [], all), now: () => NOW }, { kind: "hourly" });
+    const rows = await t.db.select().from(syncRuns).where(eq(syncRuns.status, "running"));
+    expect(rows).toHaveLength(0);
+    const stale = (await t.db.select().from(syncRuns)).find((r) => r.status === "error");
+    expect(stale?.finishedAt).not.toBeNull();
+    expect(JSON.stringify(stale?.errors)).toContain("interrompida");
   });
 });

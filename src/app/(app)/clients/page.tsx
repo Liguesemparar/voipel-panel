@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth-server";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { listClients } from "@/features/clients/service";
 export const dynamic = "force-dynamic";
 
 export default async function ClientsPage() {
+  await requireUser();
   const rows = await listClients(getDb());
   return (
     <div className="space-y-4">

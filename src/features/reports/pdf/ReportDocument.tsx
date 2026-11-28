@@ -16,6 +16,7 @@ const s = StyleSheet.create({
   total: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3, fontFamily: "Helvetica-Bold" },
   footer: { position: "absolute", bottom: 20, left: 36, right: 36, flexDirection: "row", justifyContent: "space-between", fontSize: 7, color: "#777" },
   empty: { color: "#555", fontStyle: "italic", paddingVertical: 3 },
+  warn: { color: "#b00020", fontFamily: "Helvetica-Bold" },
 });
 
 const CALL_COLS = [
@@ -201,6 +202,11 @@ export function ReportDocument({ data }: { data: ReportData }) {
         <Text style={s.h2}>Pagamentos / créditos manuais</Text>
         <MoneyTable rows={credits} empty="Nenhum pagamento ou crédito no período." />
         <Text style={[s.muted, { marginTop: 3 }]}>Pagamentos e créditos não são abatidos do total acima.</Text>
+        {data.unclassified.count > 0 && (
+          <Text style={[s.warn, { marginTop: 8 }]}>
+            Atenção: {data.unclassified.count} lançamento(s) de tipo não reconhecido, somando {formatBRL(data.unclassified.total)}, não constam neste extrato. Conferir no PortaOne.
+          </Text>
+        )}
 
         <Footer data={data} first={first} lastDay={lastDay} />
       </Page>

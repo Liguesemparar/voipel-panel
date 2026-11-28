@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth-server";
 import { asc, desc, eq } from "drizzle-orm";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 const STATUS: Record<string, string> = { ok: "ok", partial: "parcial", error: "erro", running: "em andamento" };
 
 export default async function SyncPage() {
+  await requireUser();
   const db = getDb();
   const runs = await db.select().from(syncRuns).orderBy(desc(syncRuns.startedAt)).limit(20);
   const locs = await db

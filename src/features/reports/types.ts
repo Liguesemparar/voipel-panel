@@ -31,4 +31,6 @@ export type ReportData = {
   generatedAt: Date;
   locations: ReportLocation[];
   totals: { calls: string; adjustments: string; total: string; credits: string };
+  /** Lançamentos de tipo desconhecido (valor ≠ 0) no período: não entram no total e são sinalizados. */
+  unclassified: { count: number; total: string };
 };

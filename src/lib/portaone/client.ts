@@ -16,7 +16,7 @@ export type PortaOneClient = {
   getXdrs(p: { iCustomer: number; from: Date; to: Date }): Promise<PoXdr[]>;
 };
 
-type Options = { baseUrl: string; login: string; token: string; fetch?: typeof fetch };
+type Options = { baseUrl: string; login: string; token: string; fetch?: typeof fetch; timeoutMs?: number };
 
 const PAGE = 1000;
 const AUTH_FAULT = "Client.Session.check_auth";
@@ -31,11 +31,21 @@ export function createPortaOneClient(opts: Options): PortaOneClient {
   async function post(method: string, params: unknown, auth: boolean): Promise<any> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (auth) headers.Authorization = `Bearer ${accessToken}`;
-    const res = await doFetch(`${base}/rest/${method}`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ params }),
-    });
+    const timeoutMs = opts.timeoutMs ?? 30_000;
+    let res: Response;
+    try {
+      res = await doFetch(`${base}/rest/${method}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ params }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+        throw new PortaOneError(`O PortaOne não respondeu em ${Math.round(timeoutMs / 1000)} s (${method})`, "Client.Timeout");
+      }
+      throw err;
+    }
     let data: any;
     try {
       data = await res.json();

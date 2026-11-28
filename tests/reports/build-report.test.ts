@@ -11,7 +11,7 @@ const REDE = periodStartingIn(2026, 10, 26);
 const NOW = new Date("2026-11-28T15:00:00Z");
 
 let seq = 1;
-type Kind = "call_out" | "call_in" | "call_internal" | "adjustment" | "credit";
+type Kind = "call_out" | "call_in" | "call_internal" | "adjustment" | "credit" | "other";
 function x(iCustomer: number, kind: Kind, at: string, amount: string, extra: Partial<typeof xdrs.$inferInsert> = {}) {
   return {
     iXdr: seq++,
@@ -141,4 +141,22 @@ describe("buildReportData", () => {
     const r = await build(c.id, OCT, new Map([[28816, "-64.56"], [15192, "-68.14"]]));
     expect(r.locations.map((l) => l.balance)).toEqual(["64.560000", null]);
   });
+
+  it("lançamentos de tipo desconhecido com valor ≠ 0 são sinalizados (nunca somem em silêncio)", async () => {
+    const c = await seedClient({ locs: [{ iCustomer: 1, name: "L", po: "Pre - X" }] });
+    await t.db.insert(xdrs).values([
+      x(1, "other", "2026-10-05T12:00:00Z", "12.34"),
+      x(1, "other", "2026-10-06T12:00:00Z", "0"),
+      x(1, "call_out", "2026-10-05T13:00:00Z", "1"),
+    ]);
+    const r = await build(c.id);
+    expect(r.unclassified).toEqual({ count: 1, total: "12.340000" });
+    expect(r.totals.total).toBe("1.000000");
+    const ok = await build((await seedClient2()).id);
+    expect(ok.unclassified).toEqual({ count: 0, total: "0.000000" });
+  });
 });
+
+async function seedClient2() {
+  return seedClient({ name: "Outro", locs: [{ iCustomer: 2, name: "L2", po: "Pre - Y" }] });
+}

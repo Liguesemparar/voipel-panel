@@ -38,6 +38,7 @@ function data(locations: ReportLocation[], totals: Partial<ReportData["totals"]>
     generatedAt: new Date("2026-11-05T12:00:00Z"),
     locations,
     totals: { calls: "0.000000", adjustments: "0.000000", total: "0.000000", credits: "0.000000", ...totals },
+    unclassified: { count: 0, total: "0.000000" },
   };
 }
 
@@ -106,5 +107,18 @@ describe("renderReportPdf", () => {
     expect(text.match(/Conta \/ DID/g)!.length).toBeGreaterThanOrEqual(3);
     expect(text).toContain("continuação");
     expect(text).toContain("Subtotal de chamadas — Loja Centro");
+  });
+
+  it("avisa no PDF quando há lançamentos de tipo desconhecido fora do total", async () => {
+    const d = data([location()]);
+    d.unclassified = { count: 2, total: "12.340000" };
+    const { text } = await textOf(await renderReportPdf(d));
+    expect(text).toContain("não constam");
+    expect(text).toContain("R$ 12,34");
+  });
+
+  it("sem lançamentos desconhecidos não mostra o aviso", async () => {
+    const { text } = await textOf(await renderReportPdf(data([location()])));
+    expect(text).not.toContain("não constam");
   });
 });

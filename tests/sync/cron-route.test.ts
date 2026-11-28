@@ -40,7 +40,7 @@ describe("/api/cron/sync", () => {
     hoisted.runSync.mockReturnValue(new Promise<void>((r) => (finish = r)));
     const res = await POST(req("Bearer segredo-do-cron"));
     expect(res.status).toBe(202);
-    expect(hoisted.runSync).toHaveBeenCalledWith(expect.anything(), { kind: "hourly" });
+    expect(hoisted.runSync).toHaveBeenCalledWith(expect.anything(), { kind: "hourly", budgetMs: 240_000 });
     let done = false;
     hoisted.background[0].then(() => (done = true));
     await new Promise((r) => setTimeout(r, 20));
