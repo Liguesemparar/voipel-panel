@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function DownloadButton({ url, filename }: { url: string; filename: string }) {
@@ -29,11 +30,12 @@ export function DownloadButton({ url, filename }: { url: string; filename: strin
 
   return (
     <div className="space-y-2">
-      <Button onClick={onClick} disabled={state.pending}>
+      <Button onClick={onClick} disabled={state.pending} size="lg" className="h-9 px-4">
+        {state.pending ? <Loader2 className="animate-spin" /> : <Download />}
         {state.pending ? "Atualizando dados e gerando PDF…" : "Baixar PDF"}
       </Button>
       {state.pending && <p className="text-sm text-muted-foreground">Os dados são atualizados no PortaOne antes de gerar; pode levar alguns segundos.</p>}
-      {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
+      {state.error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{state.error}</p>}
     </div>
   );
 }

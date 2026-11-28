@@ -1,28 +1,27 @@
-import Link from "next/link";
+import { AppNav, SignOutButton } from "@/components/app-nav";
+import { Brand } from "@/components/brand";
 import { requireUser } from "@/lib/auth-server";
-
-const links = [
-  { href: "/clients", label: "Clientes" },
-  { href: "/reports", label: "Relatórios" },
-  { href: "/sync", label: "Sincronização" },
-];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   return (
-    <div className="min-h-screen">
-      <header className="border-b">
-        <nav className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
-          <span className="font-semibold">Voipel</span>
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} className="text-sm text-muted-foreground hover:text-foreground">
-              {l.label}
-            </Link>
-          ))}
-          <span className="ml-auto text-sm text-muted-foreground">{user.email}</span>
-        </nav>
+    <div className="min-h-screen md:grid md:grid-cols-[15.5rem_1fr]">
+      <aside className="sticky top-0 hidden h-screen flex-col gap-6 bg-sidebar p-4 text-sidebar-foreground md:flex">
+        <Brand inverted className="px-1 pt-1" />
+        <div className="flex-1">
+          <AppNav />
+        </div>
+        <SignOutButton email={user.email} />
+      </aside>
+
+      <header className="flex items-center gap-4 overflow-x-auto bg-sidebar px-4 py-3 text-sidebar-foreground md:hidden">
+        <Brand inverted />
+        <AppNav orientation="horizontal" />
       </header>
-      <main className="mx-auto max-w-6xl p-4">{children}</main>
+
+      <main className="min-w-0 p-5 md:p-10">
+        <div className="mx-auto max-w-6xl">{children}</div>
+      </main>
     </div>
   );
 }
