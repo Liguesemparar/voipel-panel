@@ -24,6 +24,14 @@ export type ReportLocation = {
   totals: { calls: string; adjustments: string; subtotal: string };
 };
 
+/** Cabeçalho e rodapé configuráveis do PDF. */
+export type ReportBranding = {
+  title: string;
+  headerLines: string[];
+  footerLines: string[];
+  showLogo: boolean;
+};
+
 export type ReportData = {
   client: { name: string };
   period: Period;
@@ -31,6 +39,7 @@ export type ReportData = {
   generatedAt: Date;
   locations: ReportLocation[];
   totals: { calls: string; adjustments: string; total: string; credits: string };
+  branding: ReportBranding;
   /** Lançamentos de tipo desconhecido (valor ≠ 0) no período: não entram no total e são sinalizados. */
   unclassified: { count: number; total: string };
 };

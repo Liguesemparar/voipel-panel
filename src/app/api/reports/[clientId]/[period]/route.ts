@@ -4,21 +4,21 @@ import { clients } from "@/db/schema";
 import { ClientNotFoundError, generateReport, SyncBusyError, SyncFailedError } from "@/features/reports/generate";
 import { buildSyncDeps } from "@/features/sync/deps";
 import { UnauthorizedError } from "@/features/auth/session";
-import { requireUser } from "@/lib/auth-server";
+import { requireApiUser } from "@/lib/auth-server";
 
 export const maxDuration = 300;
 
 const json = (error: string, status: number) => Response.json({ error }, { status });
 
 /** `GET /api/reports/:clientId/:yyyy-mm` — `yyyy-mm` é o mês em que o período começa. */
-export async function GET(_req: Request, ctx: { params: Promise<{ clientId: string; period: string }> }) {
+export async function GET(req: Request, ctx: { params: Promise<{ clientId: string; period: string }> }) {
   const { clientId, period } = await ctx.params;
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period);
   if (!m) return json("Período inválido. Use o formato AAAA-MM.", 400);
 
   let user;
   try {
-    user = await requireUser();
+    user = await requireApiUser(req.headers);
   } catch (e) {
     if (e instanceof UnauthorizedError) return json("Não autenticado.", 401);
     throw e;

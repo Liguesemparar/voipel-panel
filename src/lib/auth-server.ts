@@ -32,3 +32,8 @@ export async function requireAdmin(): Promise<SessionUser> {
     throw e;
   }
 }
+
+/** Para rotas de API: sem sessão lança UnauthorizedError (a rota responde 401), nunca redireciona. */
+export async function requireApiUser(headers: Headers): Promise<SessionUser> {
+  return requireSession(getAuth(), headers);
+}

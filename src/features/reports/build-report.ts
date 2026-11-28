@@ -1,9 +1,10 @@
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { accessLocations, clients, poCustomers, xdrs } from "@/db/schema";
+import { DEFAULT_REPORT_SETTINGS, toBranding } from "@/features/settings/report-settings";
 import { negateMoney, sumMoney } from "@/lib/money";
 import { dueDate, type Period } from "@/lib/time";
-import type { CallRow, MoneyRow, ReportData, ReportLocation } from "./types";
+import type { CallRow, MoneyRow, ReportBranding, ReportData, ReportLocation } from "./types";
 
 const isPrepaid = (poName: string) =>
   poName
@@ -32,7 +33,7 @@ const toMoney = (r: XdrRow): MoneyRow => ({ at: r.connectTime, label: r.cld ?? "
  */
 export async function buildReportData(
   db: Db,
-  input: { clientId: string; period: Period; balances: Map<number, string>; now?: () => Date },
+  input: { clientId: string; period: Period; balances: Map<number, string>; branding?: ReportBranding; now?: () => Date },
 ): Promise<ReportData> {
   const { clientId, period, balances } = input;
   const [client] = await db.select().from(clients).where(eq(clients.id, clientId));
@@ -92,6 +93,7 @@ export async function buildReportData(
     dueDate: dueDate(period, client.dueOffsetDays),
     generatedAt: (input.now ?? (() => new Date()))(),
     locations,
+    branding: input.branding ?? toBranding(DEFAULT_REPORT_SETTINGS),
     totals: {
       calls,
       adjustments,

@@ -150,3 +150,15 @@ export const verification = pgTable("verification", {
   createdAt: tstz("created_at").defaultNow().notNull(),
   updatedAt: tstz("updated_at").defaultNow().notNull(),
 });
+
+/** Configuração única (linha 'default') do cabeçalho e rodapé dos relatórios em PDF. */
+export const reportSettings = pgTable("report_settings", {
+  id: text("id").primaryKey().default("default"),
+  headerTitle: text("header_title").notNull().default(""),
+  /** Uma linha por linha de texto. */
+  headerText: text("header_text").notNull().default(""),
+  footerText: text("footer_text").notNull().default(""),
+  showLogo: boolean("show_logo").notNull().default(true),
+  updatedBy: text("updated_by"),
+  updatedAt: tstz("updated_at").defaultNow().notNull(),
+});

@@ -65,3 +65,9 @@ npm test            # testes unitários e de integração (precisa do Postgres l
 npm run verify:live # sincroniza do PortaOne real para um banco descartável e confere com as planilhas de out/2026
 npm run build
 ```
+
+## 7. Cabeçalho, rodapé e logotipo dos relatórios
+
+Em **Configurações** (qualquer usuário logado) define-se o que sai no PDF: título e linhas do cabeçalho (até 5 linhas), rodapé (até 3 linhas) e se o logotipo aparece. Os padrões vêm do site público da LigueSemParar (telefone, e-mail de suporte e site). O botão **Pré-visualizar PDF** gera um extrato de exemplo com os valores do formulário, sem salvar.
+
+O logotipo é o da LigueSemParar (`public/brand/liguesemparar-logo.svg`; para o PDF foi convertido em PNG transparente e embutido em `src/features/reports/pdf/logo.ts`). Para trocar a marca, substitua o SVG, gere o PNG novamente e atualize esse módulo. A migration `0003` cria a tabela `report_settings`.

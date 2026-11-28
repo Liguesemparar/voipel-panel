@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { PDFParse } from "pdf-parse";
+import { saveReportSettings } from "@/features/settings/report-settings";
 import { accessLocations, clients, poCustomers, reports } from "@/db/schema";
 import { generateReport, selectablePeriods, SyncBusyError, SyncFailedError } from "@/features/reports/generate";
 import type { PortaOneClient } from "@/lib/portaone/client";
@@ -49,6 +51,28 @@ describe("generateReport", () => {
     expect(rows[0]).toMatchObject({ clientId: c.id, createdBy: "user-1" });
     expect((rows[0].totals as { total: string }).total).toBe("67.500000");
     expect(res.data.locations[0].balance).toBe("75.840000");
+  });
+
+  it("usa o cabeçalho e o rodapé salvos nas configurações", async () => {
+    const c = await seed();
+    await saveReportSettings(t.db, { headerTitle: "Marca Configurada", headerText: "Linha de contato XYZ", footerText: "Rodapé configurado ABC", showLogo: true }, "u1");
+    const { po } = fakePo();
+    const res = await generateReport({ db: t.db, po, now: () => NOW, sleep: async () => {} }, input(c.id));
+    const parser = new PDFParse({ data: new Uint8Array(res.pdf) });
+    const text = (await parser.getText()).text;
+    await parser.destroy();
+    expect(text).toContain("Marca Configurada");
+    expect(text).toContain("Linha de contato XYZ");
+    expect(text).toContain("Rodapé configurado ABC");
+    expect(res.data.branding.footerLines).toEqual(["Rodapé configurado ABC"]);
+  });
+
+  it("sem configuração salva usa os padrões da LigueSemParar", async () => {
+    const c = await seed();
+    const { po } = fakePo();
+    const res = await generateReport({ db: t.db, po, now: () => NOW, sleep: async () => {} }, input(c.id));
+    expect(res.data.branding.title).toBe("LigueSemParar");
+    expect(res.data.branding.showLogo).toBe(true);
   });
 
   it("período corrente: a janela termina em 'agora', não no fim do período", async () => {

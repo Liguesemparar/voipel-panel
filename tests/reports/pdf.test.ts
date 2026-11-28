@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { PDFParse } from "pdf-parse";
 import { renderReportPdf } from "@/features/reports/pdf/render";
-import type { CallRow, ReportData, ReportLocation } from "@/features/reports/types";
+import { pageCap } from "@/features/reports/pdf/ReportDocument";
+import type { CallRow, ReportBranding, ReportData, ReportLocation } from "@/features/reports/types";
 import { periodStartingIn } from "@/lib/time";
 
 const period = periodStartingIn(2026, 10, 1);
+
+const BRANDING: ReportBranding = {
+  title: "LigueSemParar",
+  headerLines: ["(11) 4118-3088 · suporte@liguesemparar.com.br", "liguesemparar.com.br"],
+  footerLines: ["Dúvidas sobre o seu extrato? Fale com o suporte."],
+  showLogo: true,
+};
 
 const call = (i: number, amount = "0.300000"): CallRow => ({
   connectTime: new Date(Date.UTC(2026, 9, 2, 12, 0, 0) + i * 60_000),
@@ -30,7 +38,7 @@ function location(over: Partial<ReportLocation> = {}): ReportLocation {
   };
 }
 
-function data(locations: ReportLocation[], totals: Partial<ReportData["totals"]> = {}): ReportData {
+function data(locations: ReportLocation[], totals: Partial<ReportData["totals"]> = {}, branding: ReportBranding = BRANDING): ReportData {
   return {
     client: { name: "Casa das Chaves" },
     period,
@@ -38,16 +46,19 @@ function data(locations: ReportLocation[], totals: Partial<ReportData["totals"]>
     generatedAt: new Date("2026-11-05T12:00:00Z"),
     locations,
     totals: { calls: "0.000000", adjustments: "0.000000", total: "0.000000", credits: "0.000000", ...totals },
+    branding,
     unclassified: { count: 0, total: "0.000000" },
   };
 }
 
-async function textOf(pdf: Buffer): Promise<{ text: string; pages: number }> {
+async function textOf(pdf: Buffer): Promise<{ text: string; pages: number; pageTexts: string[] }> {
   const parser = new PDFParse({ data: new Uint8Array(pdf) });
   const res = await parser.getText();
   await parser.destroy();
-  return { text: res.text, pages: res.total };
+  return { text: res.text, pages: res.total, pageTexts: res.pages.map((p: { text: string }) => p.text) };
 }
+
+const hasImage = (pdf: Buffer) => pdf.toString("latin1").includes("/Subtype /Image");
 
 describe("renderReportPdf", () => {
   it("gera um PDF com cliente, vencimento, totais e saldo", async () => {
@@ -120,5 +131,66 @@ describe("renderReportPdf", () => {
   it("sem lançamentos desconhecidos não mostra o aviso", async () => {
     const { text } = await textOf(await renderReportPdf(data([location()])));
     expect(text).not.toContain("não constam");
+  });
+
+  describe("cabeçalho, rodapé e logotipo configuráveis", () => {
+    const longLoc = () =>
+      location({ outgoing: Array.from({ length: 130 }, (_, i) => call(i)), totals: { calls: "39.000000", adjustments: "0.000000", subtotal: "39.000000" } });
+
+    it("a primeira página traz o logotipo, o título e as linhas do cabeçalho", async () => {
+      const pdf = await renderReportPdf(data([longLoc()]));
+      const { pageTexts } = await textOf(pdf);
+      expect(hasImage(pdf)).toBe(true);
+      expect(pageTexts[0]).toContain("LigueSemParar");
+      expect(pageTexts[0]).toContain("(11) 4118-3088 · suporte@liguesemparar.com.br");
+      expect(pageTexts[0]).toContain("liguesemparar.com.br");
+    });
+
+    it("as demais páginas usam um cabeçalho compacto (cliente e período), sem repetir as linhas completas", async () => {
+      const { pageTexts } = await textOf(await renderReportPdf(data([longLoc()])));
+      expect(pageTexts.length).toBeGreaterThanOrEqual(3);
+      expect(pageTexts[1]).toContain("Casa das Chaves");
+      expect(pageTexts[1]).not.toContain("(11) 4118-3088");
+    });
+
+    it("o rodapé configurado aparece em todas as páginas, junto da numeração", async () => {
+      const { pageTexts } = await textOf(await renderReportPdf(data([longLoc()])));
+      pageTexts.forEach((txt, i) => {
+        expect(txt).toContain("Dúvidas sobre o seu extrato? Fale com o suporte.");
+        expect(txt).toContain(`Página ${i + 1} de ${pageTexts.length}`);
+      });
+    });
+
+    it("sem logotipo (showLogo=false) o PDF não embute imagem", async () => {
+      const pdf = await renderReportPdf(data([location()], {}, { ...BRANDING, showLogo: false }));
+      expect(hasImage(pdf)).toBe(false);
+    });
+
+    it("tudo vazio gera PDF válido, só com a numeração no rodapé", async () => {
+      const empty: ReportBranding = { title: "", headerLines: [], footerLines: [], showLogo: false };
+      const { text, pages } = await textOf(await renderReportPdf(data([location()], {}, empty)));
+      expect(pages).toBeGreaterThanOrEqual(1);
+      expect(text).toContain("Casa das Chaves");
+      expect(text).toContain("Página 1 de");
+    });
+
+    it("rodapé com mais linhas reduz a capacidade de linhas por página (nada colide com o rodapé)", () => {
+      const lines = (n: number): ReportBranding => ({ ...BRANDING, footerLines: Array.from({ length: n }, (_, i) => `r${i}`) });
+      expect(pageCap(lines(3))).toBeLessThan(pageCap(lines(1)));
+      expect(pageCap(lines(1))).toBeLessThan(pageCap(lines(0)));
+    });
+  });
+
+  it("textos longos não quebram a linha da tabela (uma linha por chamada, sem criar páginas a mais)", async () => {
+    const short = Array.from({ length: 54 }, (_, i) => call(i));
+    const long = short.map((c) => ({
+      ...c,
+      description: "1_BR-11_SPO_TELEFONICA-Fixed-DESCRICAO-MUITO-LONGA-QUE-NAO-CABE-NA-COLUNA",
+      cli: "00546235162661234567890",
+    }));
+    const mk = (rows: CallRow[]) => data([location({ outgoing: rows, totals: { calls: "16.2", adjustments: "0", subtotal: "16.2" } })]);
+    const a = await textOf(await renderReportPdf(mk(short)));
+    const b = await textOf(await renderReportPdf(mk(long)));
+    expect(b.pages).toBe(a.pages);
   });
 });

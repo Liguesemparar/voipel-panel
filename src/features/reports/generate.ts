@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { accessLocations, clients, reports } from "@/db/schema";
 import type { SyncDeps } from "@/features/sync/customer-sync";
+import { getReportSettings, toBranding } from "@/features/settings/report-settings";
 import { runSync } from "@/features/sync/run-sync";
 import { formatSaoPaulo, periodStartingIn, ZONE } from "@/lib/time";
 import { buildReportData } from "./build-report";
@@ -91,7 +92,8 @@ export async function generateReport(
     }),
   );
 
-  const data = await buildReportData(db, { clientId: client.id, period, balances, now: () => now });
+  const branding = toBranding(await getReportSettings(db));
+  const data = await buildReportData(db, { clientId: client.id, period, balances, branding, now: () => now });
   const pdf = await renderReportPdf(data);
   await db.insert(reports).values({
     clientId: client.id,

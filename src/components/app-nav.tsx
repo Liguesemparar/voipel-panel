@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { FileText, LogOut, RefreshCw, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { FileText, LogOut, RefreshCw, Settings, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,7 @@ const ITEMS: { href: string; label: string; icon: LucideIcon; adminOnly?: boolea
   { href: "/clients", label: "Clientes", icon: Users },
   { href: "/reports", label: "Relatórios", icon: FileText },
   { href: "/sync", label: "Sincronização", icon: RefreshCw },
+  { href: "/settings", label: "Configurações", icon: Settings },
   { href: "/users", label: "Usuários", icon: ShieldCheck, adminOnly: true },
 ];
 

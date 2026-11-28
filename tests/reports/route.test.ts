@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ generate: vi.fn(), requireUser: vi.fn() }));
 vi.mock("@/features/reports/generate", async (orig) => ({ ...(await orig<object>()), generateReport: h.generate }));
-vi.mock("@/lib/auth-server", () => ({ requireUser: h.requireUser }));
+vi.mock("@/lib/auth-server", () => ({ requireApiUser: h.requireUser }));
 vi.mock("@/features/sync/deps", () => ({ buildSyncDeps: () => ({}) }));
 vi.mock("@/db/client", () => ({ getDb: () => ({ select: () => ({ from: () => ({ where: async () => [{ name: "Casa das Chaves" }] }) }) }) }));
 
 import { GET } from "@/app/api/reports/[clientId]/[period]/route";
+import { UnauthorizedError } from "@/features/auth/session";
 import { SyncFailedError } from "@/features/reports/generate";
 
 const call = (period: string) => GET(new Request("http://x"), { params: Promise.resolve({ clientId: "c1", period }) });
@@ -32,6 +33,12 @@ describe("GET /api/reports/:clientId/:yyyy-mm", () => {
     const res = await call("2026-10");
     expect(res.status).toBe(502);
     expect((await res.json()).error).toMatch(/PortaOne/);
+  });
+
+  it("sem sessão → 401 (sem redirecionar)", async () => {
+    h.requireUser.mockRejectedValue(new UnauthorizedError());
+    expect((await call("2026-10")).status).toBe(401);
+    expect(h.generate).not.toHaveBeenCalled();
   });
 
   it("período inválido → 400", async () => {
