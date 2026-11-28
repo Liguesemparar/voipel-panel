@@ -9,7 +9,7 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader title="Início" description="Visão geral do consumo dos clientes." />
-      <div className="grid gap-6">
+      <div className="space-y-6">
         <ConsumptionWidget />
       </div>
     </>
