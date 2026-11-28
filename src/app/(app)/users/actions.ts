@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { getDb } from "@/db/client";
 import { createUserAccount, deleteUser, resetPassword, updateUser, UserError, type UserErrorCode } from "@/features/users/service";
@@ -37,7 +36,7 @@ export async function createUserAction(_prev: UserActionState, form: FormData): 
     return { error: message(e) };
   }
   revalidatePath("/users");
-  redirect("/users");
+  return { ok: true };
 }
 
 export async function updateUserAction(id: string, _prev: UserActionState, form: FormData): Promise<UserActionState> {
@@ -69,5 +68,5 @@ export async function deleteUserAction(id: string): Promise<UserActionState> {
     return { error: message(e) };
   }
   revalidatePath("/users");
-  redirect("/users");
+  return { ok: true };
 }

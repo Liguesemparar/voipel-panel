@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { ChevronRight, Plus, Users } from "lucide-react";
+import { ChevronRight, Users } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/db/client";
 import { listClients } from "@/features/clients/service";
 import { requireUser } from "@/lib/auth-server";
+import { CreateClientDialog } from "./client-dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -20,19 +20,13 @@ export default async function ClientsPage() {
       <PageHeader
         title="Clientes"
         description="Cada cliente reúne seus locais de acesso e define o período e o vencimento do extrato."
-        actions={
-          <Link href="/clients/new" className={buttonVariants({ size: "lg" })}>
-            <Plus /> Novo cliente
-          </Link>
-        }
+        actions={<CreateClientDialog />}
       />
       <Card className="gap-0 py-0">
         <CardContent className="px-0">
           {rows.length === 0 ? (
             <EmptyState icon={Users} title="Nenhum cliente cadastrado ainda" description="Crie o primeiro cliente e depois vincule os customers do PortaOne como locais de acesso.">
-              <Link href="/clients/new" className={buttonVariants({ variant: "outline" })}>
-                <Plus /> Novo cliente
-              </Link>
+              <CreateClientDialog variant="outline" />
             </EmptyState>
           ) : (
             <Table>

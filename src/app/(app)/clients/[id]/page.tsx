@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ChevronRight, FileText, MapPin, Pencil, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, MapPin, Search } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { SelectField } from "@/components/select-field";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/db/client";
 import { getClientWithLocations } from "@/features/clients/service";
@@ -17,6 +19,7 @@ import { formatBRL } from "@/lib/money";
 import type { XdrKind } from "@/lib/portaone/classify";
 import { formatDuration, formatSaoPaulo, periodStartingIn } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { EditClientDialog } from "../client-dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -39,9 +42,6 @@ const KIND: Record<XdrKind, { label: string; className: string }> = {
 };
 
 type SP = { period?: string; loc?: string; tipo?: string; q?: string; page?: string };
-
-const selectClass =
-  "h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export default async function ClientXdrPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
   await requireUser();
@@ -87,9 +87,10 @@ export default async function ClientXdrPage({ params, searchParams }: { params: 
         description={`Período a partir do dia ${client.periodStartDay} · vencimento ${client.dueOffsetDays} dias após o fim · ${client.locations.length} ${client.locations.length === 1 ? "local" : "locais"}`}
         actions={
           <>
-            <Link href={`/clients/${client.id}/edit`} className={buttonVariants({ variant: "outline", size: "lg" })}>
-              <Pencil /> Editar cliente
+            <Link href={`/clients/${client.id}/locations`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+              <MapPin /> Locais
             </Link>
+            <EditClientDialog client={client} />
             <Link href={`/reports?client=${client.id}`} className={buttonVariants({ size: "lg" })}>
               <FileText /> Gerar relatório
             </Link>
@@ -101,8 +102,8 @@ export default async function ClientXdrPage({ params, searchParams }: { params: 
         <Card>
           <CardContent>
             <EmptyState icon={MapPin} title="Este cliente ainda não tem locais vinculados" description="Vincule customers do PortaOne como locais de acesso para ver os XDRs.">
-              <Link href={`/clients/${client.id}/edit`} className={buttonVariants({ variant: "outline" })}>
-                <Pencil /> Editar cliente
+              <Link href={`/clients/${client.id}/locations`} className={buttonVariants({ variant: "outline" })}>
+                <MapPin /> Vincular locais
               </Link>
             </EmptyState>
           </CardContent>
@@ -111,33 +112,31 @@ export default async function ClientXdrPage({ params, searchParams }: { params: 
         <>
           <Card>
             <CardContent>
-              <form className="grid gap-3 md:grid-cols-[1.3fr_1fr_1.1fr_1.4fr_auto] md:items-end">
-                <label className="grid gap-1.5 text-sm font-medium">
-                  Período
-                  <select name="period" defaultValue={key(chosen)} className={selectClass}>
-                    {periods.map((p) => <option key={key(p)} value={key(p)}>{p.label}</option>)}
-                  </select>
-                </label>
-                <label className="grid gap-1.5 text-sm font-medium">
-                  Local
-                  <select name="loc" defaultValue={loc ? String(loc.iCustomer) : ""} className={selectClass}>
-                    <option value="">Todos os locais</option>
-                    {client.locations.map((l) => <option key={l.iCustomer} value={l.iCustomer}>{l.name}</option>)}
-                  </select>
-                </label>
-                <label className="grid gap-1.5 text-sm font-medium">
-                  Tipo
-                  <select name="tipo" defaultValue={type.value} className={selectClass}>
-                    {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-                  </select>
-                </label>
-                <label className="grid gap-1.5 text-sm font-medium">
-                  Buscar
-                  <span className="relative">
+              <form className="grid gap-4 md:grid-cols-[1.3fr_1fr_1.2fr_1.5fr_auto] md:items-end">
+                <div className="grid min-w-0 gap-1.5">
+                  <Label htmlFor="f-period">Período</Label>
+                  <SelectField id="f-period" name="period" defaultValue={key(chosen)} options={periods.map((p) => ({ value: key(p), label: p.label }))} />
+                </div>
+                <div className="grid min-w-0 gap-1.5">
+                  <Label htmlFor="f-loc">Local</Label>
+                  <SelectField
+                    id="f-loc"
+                    name="loc"
+                    defaultValue={loc ? String(loc.iCustomer) : "todos"}
+                    options={[{ value: "todos", label: "Todos os locais" }, ...client.locations.map((l) => ({ value: String(l.iCustomer), label: l.name }))]}
+                  />
+                </div>
+                <div className="grid min-w-0 gap-1.5">
+                  <Label htmlFor="f-tipo">Tipo</Label>
+                  <SelectField id="f-tipo" name="tipo" defaultValue={type.value} options={TYPES.map((t) => ({ value: t.value, label: t.label }))} />
+                </div>
+                <div className="grid min-w-0 gap-1.5">
+                  <Label htmlFor="f-q">Buscar</Label>
+                  <div className="relative">
                     <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                    <Input name="q" defaultValue={q} placeholder="Número, conta/DID ou descrição" className="h-9 pl-8 font-normal" />
-                  </span>
-                </label>
+                    <Input id="f-q" name="q" defaultValue={q} placeholder="Número, conta/DID ou descrição" className="h-9 pl-8" />
+                  </div>
+                </div>
                 <div className="flex gap-2">
                   <Button type="submit" size="lg" className="h-9 px-4">Filtrar</Button>
                   <Link href={`/clients/${client.id}`} className={buttonVariants({ variant: "ghost", size: "lg", className: "h-9" })}>Limpar</Link>

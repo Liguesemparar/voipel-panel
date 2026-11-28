@@ -3,8 +3,10 @@ import { asc, eq } from "drizzle-orm";
 import { AlertTriangle, CalendarRange, FileText } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { SelectField } from "@/components/select-field";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/db/client";
 import { accessLocations, clients } from "@/db/schema";
@@ -58,17 +60,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </CardHeader>
         <CardContent>
           <form className="flex max-w-xl items-end gap-2">
-            <label className="grid flex-1 gap-1.5 text-sm font-medium">
-              Cliente
-              <select
+            <div className="grid min-w-0 flex-1 gap-1.5">
+              <Label htmlFor="r-client">Cliente</Label>
+              <SelectField
+                id="r-client"
                 name="client"
-                defaultValue={clientId ?? ""}
-                className="h-9 rounded-lg border border-input bg-background px-2.5 text-sm font-normal outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <option value="" disabled>Selecione…</option>
-                {all.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </label>
+                defaultValue={clientId}
+                placeholder="Selecione um cliente…"
+                options={all.map((c) => ({ value: c.id, label: c.name }))}
+              />
+            </div>
             <Button type="submit" variant="secondary" size="lg" className="h-9">Escolher</Button>
           </form>
         </CardContent>

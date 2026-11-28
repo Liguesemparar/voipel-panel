@@ -11,8 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getDb } from "@/db/client";
 import { getClientWithLocations, listUnlinkedPoCustomers } from "@/features/clients/service";
 import { requireUser } from "@/lib/auth-server";
-import { ClientForm } from "../../client-form";
-import { addLocationAction, refreshPoCustomersAction, removeLocationAction, updateClientAction } from "../../actions";
+import { addLocationAction, refreshPoCustomersAction, removeLocationAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -42,8 +41,8 @@ export default async function ClientPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Editar ${client.name}`}
-        description="Dados do cliente, locais de acesso e vínculo com os customers do PortaOne."
+        title={`Locais de acesso — ${client.name}`}
+        description="Vincule cada customer do PortaOne a um local. Todos os locais entram juntos no mesmo extrato."
         actions={
           <>
             <Link href={`/clients/${client.id}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
@@ -55,15 +54,6 @@ export default async function ClientPage({
           </>
         }
       />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Dados do cliente</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ClientForm action={updateClientAction.bind(null, id)} defaults={client} submitLabel="Salvar alterações" showActive />
-        </CardContent>
-      </Card>
 
       <Card className="gap-0 py-0">
         <CardHeader className="border-b py-4">
