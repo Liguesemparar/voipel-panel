@@ -27,7 +27,7 @@ export function sampleReportData(branding: ReportBranding): ReportData {
     totals: { calls: "1.440000", adjustments: "58.000000", subtotal: "59.440000" },
   });
   return {
-    client: { name: "Cliente de Exemplo" },
+    client: { name: "Cliente de Exemplo", billingType: "prepaid" },
     period: periodStartingIn(2026, 10, 1),
     dueDate: "2026-11-07",
     generatedAt: new Date("2026-11-05T12:00:00Z"),

@@ -29,11 +29,11 @@ function x(iCustomer: number, kind: Kind, at: string, amount: string, extra: Par
   };
 }
 
-async function seedClient(opts: { name?: string; startDay?: number; locs: { iCustomer: number; name: string; po: string }[] }) {
+async function seedClient(opts: { name?: string; startDay?: number; billingType?: "prepaid" | "postpaid"; locs: { iCustomer: number; name: string; po: string }[] }) {
   await t.db.insert(poCustomers).values(opts.locs.map((l) => ({ iCustomer: l.iCustomer, name: l.po })));
   const [c] = await t.db
     .insert(clients)
-    .values({ name: opts.name ?? "Cliente", periodStartDay: opts.startDay ?? 1, dueOffsetDays: 7 })
+    .values({ name: opts.name ?? "Cliente", periodStartDay: opts.startDay ?? 1, dueOffsetDays: 7, billingType: opts.billingType ?? "prepaid" })
     .returning();
   await t.db
     .insert(accessLocations)
@@ -131,15 +131,36 @@ describe("buildReportData", () => {
     expect(r.totals).toEqual({ calls: "0.000000", adjustments: "0.000000", total: "0.000000", credits: "0.000000" });
   });
 
-  it("saldo: só pré-pagos, igual a −balance; pós-pago fica null", async () => {
-    const c = await seedClient({
-      locs: [
-        { iCustomer: 28816, name: "Orion", po: "Pre - MERCADO - Orion" },
-        { iCustomer: 15192, name: "Riviera", po: "Pos - REDE MODELO - 01 - Riviera" },
-      ],
-    });
-    const r = await build(c.id, OCT, new Map([[28816, "-64.56"], [15192, "-68.14"]]));
-    expect(r.locations.map((l) => l.balance)).toEqual(["64.560000", null]);
+  it("saldo: só clientes pré-pagos mostram, igual a −balance, mesmo que o nome do customer diga 'Pos'", async () => {
+    const pre = await seedClient({ name: "Pré", billingType: "prepaid", locs: [{ iCustomer: 28816, name: "Orion", po: "Pos - customer com nome enganoso" }] });
+    const r = await build(pre.id, OCT, new Map([[28816, "-64.56"]]));
+    expect(r.locations[0].balance).toBe("64.560000");
+    expect(r.client.billingType).toBe("prepaid");
+  });
+
+  it("pós-pago: sem saldo no relatório, mesmo que o nome do customer comece com 'Pre'", async () => {
+    const pos = await seedClient({ name: "FUNDEX", billingType: "postpaid", locs: [{ iCustomer: 15165, name: "Sede", po: "Pre - nome enganoso" }] });
+    const r = await build(pos.id, OCT, new Map([[15165, "-100"]]));
+    expect(r.locations[0].balance).toBeNull();
+    expect(r.client.billingType).toBe("postpaid");
+  });
+
+  it("pós-pago: créditos (recargas) ficam fora dos dados do relatório; pré-pago mantém", async () => {
+    const pos = await seedClient({ name: "Pós", billingType: "postpaid", locs: [{ iCustomer: 1, name: "L", po: "Pos - X" }] });
+    const pre = await seedClient({ name: "Pré", billingType: "prepaid", locs: [{ iCustomer: 2, name: "L", po: "Pre - Y" }] });
+    await t.db.insert(xdrs).values([
+      x(1, "credit", "2026-10-03T18:50:00Z", "-84"),
+      x(1, "call_out", "2026-10-04T12:00:00Z", "5"),
+      x(2, "credit", "2026-10-03T18:50:00Z", "-84"),
+      x(2, "call_out", "2026-10-04T12:00:00Z", "5"),
+    ]);
+    const rp = await build(pos.id);
+    expect(rp.locations[0].credits).toEqual([]);
+    expect(rp.totals.credits).toBe("0.000000");
+    expect(rp.totals.calls).toBe("5.000000");
+    const rr = await build(pre.id);
+    expect(rr.locations[0].credits.map((c) => c.amount)).toEqual(["-84.000000"]);
+    expect(rr.totals.credits).toBe("-84.000000");
   });
 
   it("lançamentos de tipo desconhecido com valor ≠ 0 são sinalizados (nunca somem em silêncio)", async () => {

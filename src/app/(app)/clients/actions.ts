@@ -21,6 +21,11 @@ import { historyStart } from "@/lib/time";
 export type ActionState = { error?: string; ok?: boolean };
 
 const num = (v: FormDataEntryValue | null) => Number(v);
+const minBalance = (v: FormDataEntryValue | null) => {
+  const s = String(v ?? "").trim().replace(",", ".");
+  return s === "" ? null : Number(s);
+};
+const billingType = (v: FormDataEntryValue | null) => (String(v) === "postpaid" ? "postpaid" : "prepaid");
 
 export async function createClientAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireUser();
@@ -31,6 +36,8 @@ export async function createClientAction(_prev: ActionState, form: FormData): Pr
       periodStartDay: num(form.get("periodStartDay")),
       dueOffsetDays: num(form.get("dueOffsetDays")),
       notes: String(form.get("notes") ?? "") || undefined,
+      billingType: billingType(form.get("billingType")),
+      minBalance: minBalance(form.get("minBalance")),
     });
     id = c.id;
   } catch {
@@ -48,6 +55,8 @@ export async function updateClientAction(id: string, _prev: ActionState, form: F
       periodStartDay: num(form.get("periodStartDay")),
       dueOffsetDays: num(form.get("dueOffsetDays")),
       notes: String(form.get("notes") ?? "") || undefined,
+      billingType: billingType(form.get("billingType")),
+      minBalance: minBalance(form.get("minBalance")),
       active: form.has("active") && form.get("active") !== "false",
     });
   } catch {

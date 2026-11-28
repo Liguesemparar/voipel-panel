@@ -1,17 +1,10 @@
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { accessLocations, clients, poCustomers, xdrs } from "@/db/schema";
+import { accessLocations, clients, xdrs } from "@/db/schema";
 import { DEFAULT_REPORT_SETTINGS, toBranding } from "@/features/settings/report-settings";
 import { negateMoney, sumMoney } from "@/lib/money";
 import { dueDate, type Period } from "@/lib/time";
 import type { CallRow, MoneyRow, ReportBranding, ReportData, ReportLocation } from "./types";
-
-const isPrepaid = (poName: string) =>
-  poName
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .startsWith("pre");
 
 type XdrRow = typeof xdrs.$inferSelect;
 
@@ -29,7 +22,8 @@ const toMoney = (r: XdrRow): MoneyRow => ({ at: r.connectTime, label: r.cld ?? "
 
 /**
  * Monta os dados do relatório a partir do banco (nunca recalcula tarifa).
- * `balances`: `balance` bruto do PortaOne por customer; o saldo mostrado é `−balance` só para pré-pagos.
+ * `balances`: `balance` bruto do PortaOne por customer; o saldo mostrado é `−balance`, só para clientes pré-pagos.
+ * Pós-pago: sem saldo e sem créditos/recargas (são saldo operacional, não fazem parte da fatura).
  */
 export async function buildReportData(
   db: Db,
@@ -38,15 +32,14 @@ export async function buildReportData(
   const { clientId, period, balances } = input;
   const [client] = await db.select().from(clients).where(eq(clients.id, clientId));
   if (!client) throw new Error("Cliente não encontrado");
+  const postpaid = client.billingType === "postpaid";
 
   const locs = await db
     .select({
       name: accessLocations.name,
       iCustomer: accessLocations.iCustomer,
-      poName: poCustomers.name,
     })
     .from(accessLocations)
-    .innerJoin(poCustomers, eq(poCustomers.iCustomer, accessLocations.iCustomer))
     .where(eq(accessLocations.clientId, clientId))
     .orderBy(asc(accessLocations.sortOrder));
 
@@ -75,11 +68,11 @@ export async function buildReportData(
     return {
       name: l.name,
       iCustomer: l.iCustomer,
-      balance: raw !== undefined && isPrepaid(l.poName) ? negateMoney(raw) : null,
+      balance: raw !== undefined && !postpaid ? negateMoney(raw) : null,
       outgoing,
       incoming: kind("call_in").map(toCall),
       adjustments,
-      credits: kind("credit").map(toMoney),
+      credits: postpaid ? [] : kind("credit").map(toMoney),
       totals: { calls, adjustments: adj, subtotal: sumMoney([calls, adj]) },
     };
   });
@@ -88,7 +81,7 @@ export async function buildReportData(
   const calls = sumMoney(locations.map((l) => l.totals.calls));
   const adjustments = sumMoney(locations.map((l) => l.totals.adjustments));
   return {
-    client: { name: client.name },
+    client: { name: client.name, billingType: postpaid ? "postpaid" : "prepaid" },
     period,
     dueDate: dueDate(period, client.dueOffsetDays),
     generatedAt: (input.now ?? (() => new Date()))(),

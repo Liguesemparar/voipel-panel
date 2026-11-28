@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { accessLocations, syncState, xdrs } from "@/db/schema";
+import { accessLocations, clients, syncState, xdrs } from "@/db/schema";
+import type { BillingType } from "@/features/clients/billing";
 import type { XdrKind } from "@/lib/portaone/classify";
 import { sumMoney } from "@/lib/money";
 import type { Period } from "@/lib/time";
@@ -41,6 +42,8 @@ export type XdrListResult = {
   page: number;
   pageSize: number;
   summary: XdrSummary;
+  /** Tipo do cliente: no pós-pago os créditos (recargas) não são listados nem somados. */
+  billingType: BillingType;
   /** Menor ponto sincronizado entre os locais; `null` se algum local ainda não foi sincronizado. */
   syncedTo: Date | null;
 };
@@ -53,7 +56,11 @@ const emptySummary = (): XdrSummary =>
 export async function listXdrs(db: Db, f: XdrFilters): Promise<XdrListResult> {
   const page = Math.max(1, Math.floor(f.page ?? 1));
   const pageSize = Math.min(200, Math.max(1, Math.floor(f.pageSize ?? 50)));
-  const kinds = f.kinds?.length ? f.kinds : DEFAULT_KINDS;
+  const [client] = await db.select({ billingType: clients.billingType }).from(clients).where(eq(clients.id, f.clientId));
+  const billingType: BillingType = client?.billingType === "postpaid" ? "postpaid" : "prepaid";
+  const allowed = (k: XdrKind) => billingType === "prepaid" || k !== "credit"; // pós-pago: recargas não fazem parte da fatura
+  const requested = (f.kinds?.length ? f.kinds : DEFAULT_KINDS).filter(allowed);
+  const kinds = requested.length ? requested : [];
 
   const locs = await db
     .select({ iCustomer: accessLocations.iCustomer, name: accessLocations.name })
@@ -61,7 +68,7 @@ export async function listXdrs(db: Db, f: XdrFilters): Promise<XdrListResult> {
     .where(eq(accessLocations.clientId, f.clientId))
     .orderBy(asc(accessLocations.sortOrder));
   const wanted = f.iCustomer === undefined ? locs : locs.filter((l) => l.iCustomer === f.iCustomer);
-  const empty: XdrListResult = { rows: [], total: 0, page, pageSize, summary: emptySummary(), syncedTo: null };
+  const empty: XdrListResult = { rows: [], total: 0, page, pageSize, summary: emptySummary(), billingType, syncedTo: null };
   if (wanted.length === 0) return empty;
   const names = new Map(locs.map((l) => [l.iCustomer, l.name]));
 
@@ -89,11 +96,11 @@ export async function listXdrs(db: Db, f: XdrFilters): Promise<XdrListResult> {
     .limit(pageSize)
     .offset((page - 1) * pageSize);
 
-  const grouped = await db
+  const grouped = (await db
     .select({ kind: xdrs.kind, n: count(), total: sql<string>`coalesce(sum(${xdrs.chargedAmount}), 0)::text` })
     .from(xdrs)
     .where(and(...base))
-    .groupBy(xdrs.kind);
+    .groupBy(xdrs.kind)).filter((g) => allowed(g.kind as XdrKind));
   const summary = emptySummary();
   for (const g of grouped) {
     if (g.kind in summary) summary[g.kind as XdrKind] = { count: Number(g.n), amount: sumMoney([g.total]) };
@@ -124,6 +131,7 @@ export async function listXdrs(db: Db, f: XdrFilters): Promise<XdrListResult> {
     page,
     pageSize,
     summary,
+    billingType,
     syncedTo,
   };
 }

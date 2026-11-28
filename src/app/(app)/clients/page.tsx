@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/db/client";
+import { BILLING_LABEL, toBillingType } from "@/features/clients/billing";
 import { listClients } from "@/features/clients/service";
 import { requireUser } from "@/lib/auth-server";
 import { CreateClientDialog } from "./client-dialogs";
@@ -33,6 +34,7 @@ export default async function ClientsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Cliente</TableHead>
+                  <TableHead>Tipo</TableHead>
                   <TableHead>Período</TableHead>
                   <TableHead>Vencimento</TableHead>
                   <TableHead className="text-right">Locais</TableHead>
@@ -47,6 +49,11 @@ export default async function ClientsPage() {
                         {c.name}
                       </Link>
                       {!c.active && <Badge variant="secondary" className="ml-2">inativo</Badge>}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary" className={c.billingType === "postpaid" ? "border-0 bg-amber-100 text-amber-800" : "border-0 bg-accent text-accent-foreground"}>
+                        {BILLING_LABEL[toBillingType(c.billingType)]}
+                      </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">começa no dia {c.periodStartDay}</TableCell>
                     <TableCell className="text-muted-foreground">{c.dueOffsetDays} dias após o fim</TableCell>

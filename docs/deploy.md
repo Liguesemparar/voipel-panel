@@ -71,3 +71,14 @@ npm run build
 Em **Configurações** (qualquer usuário logado) define-se o que sai no PDF: título e linhas do cabeçalho (até 5 linhas), rodapé (até 3 linhas) e se o logotipo aparece. Os padrões vêm do site público da LigueSemParar (telefone, e-mail de suporte e site). O botão **Pré-visualizar PDF** gera um extrato de exemplo com os valores do formulário, sem salvar.
 
 O logotipo é o da LigueSemParar (`public/brand/liguesemparar-logo.svg`; para o PDF foi convertido em PNG transparente e embutido em `src/features/reports/pdf/logo.ts`). Para trocar a marca, substitua o SVG, gere o PNG novamente e atualize esse módulo. A migration `0003` cria a tabela `report_settings`.
+
+## 8. Tipo de cliente (pré/pós) e saldo mínimo
+
+Cada cliente tem um **tipo**: pré-pago (padrão) ou pós-pago. Pós-pago é o cliente de uso ilimitado com acerto no fim do mês (hoje FUNDEX e Rede Modelo; a migration `0004` os marca como pós-pagos pelo nome). Para pós-pagos:
+
+- o relatório em PDF **não** tem a seção "Pagamentos / créditos manuais" nem coluna de saldo (as recargas são só saldo operacional);
+- a listagem de XDRs não mostra créditos.
+
+Em pré-pagos o relatório mostra os créditos e o saldo disponível.
+
+O **saldo mínimo por local** (opcional, no cadastro do cliente) alimenta o alerta da home: o dashboard soma o saldo disponível dos locais (`−balance` do customer no PortaOne) e avisa quando o MENOR saldo entre os locais fica abaixo do mínimo, porque o serviço é suspenso por customer. Os saldos são atualizados a cada sincronização horária; o botão **Atualizar saldos** consulta o PortaOne na hora.

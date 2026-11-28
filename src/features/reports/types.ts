@@ -1,3 +1,4 @@
+import type { BillingType } from "@/features/clients/billing";
 import type { Period } from "@/lib/time";
 
 export type CallRow = {
@@ -33,7 +34,7 @@ export type ReportBranding = {
 };
 
 export type ReportData = {
-  client: { name: string };
+  client: { name: string; billingType: BillingType };
   period: Period;
   dueDate: string;
   generatedAt: Date;

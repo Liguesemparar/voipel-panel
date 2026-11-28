@@ -152,4 +152,43 @@ describe("listXdrs", () => {
     const r = await q(c.id);
     expect(r).toMatchObject({ total: 0, rows: [] });
   });
+
+  describe("cliente pós-pago", () => {
+    async function seedPostpaid() {
+      await t.db.insert(poCustomers).values({ iCustomer: 9, name: "Pos - FUNDEX" });
+      const [c] = await t.db.insert(clients).values({ name: "FUNDEX", billingType: "postpaid" }).returning();
+      await t.db.insert(accessLocations).values({ clientId: c.id, name: "Sede", iCustomer: 9 });
+      await t.db.insert(xdrs).values([
+        x(9, "call_out", "2026-10-05T12:00:00Z", "1"),
+        x(9, "adjustment", "2026-10-05T13:00:00Z", "58"),
+        x(9, "credit", "2026-10-05T14:00:00Z", "-100"), // recarga de saldo: não faz parte da fatura
+      ]);
+      return c;
+    }
+
+    it("não lista créditos (recargas), nem no padrão nem pedindo o tipo explicitamente", async () => {
+      const c = await seedPostpaid();
+      const all = await q(c.id);
+      expect(all.rows.map((r) => r.kind).sort()).toEqual(["adjustment", "call_out"]);
+      const only = await q(c.id, { kinds: ["credit"] });
+      expect(only.total).toBe(0);
+      expect(only.rows).toEqual([]);
+    });
+
+    it("o resumo zera os créditos e informa o tipo do cliente para a tela", async () => {
+      const c = await seedPostpaid();
+      const r = await q(c.id);
+      expect(r.summary.credit).toEqual({ count: 0, amount: "0.000000" });
+      expect(r.summary.call_out.count).toBe(1);
+      expect(r.billingType).toBe("postpaid");
+    });
+
+    it("pré-pago continua vendo os créditos", async () => {
+      const { a } = await seed();
+      await t.db.insert(xdrs).values([x(1, "credit", "2026-10-05T14:00:00Z", "-80")]);
+      const r = await q(a.id);
+      expect(r.rows.map((row) => row.kind)).toEqual(["credit"]);
+      expect(r.billingType).toBe("prepaid");
+    });
+  });
 });

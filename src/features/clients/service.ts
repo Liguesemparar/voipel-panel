@@ -2,6 +2,7 @@ import { asc, eq, ilike, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { accessLocations, clients, poCustomers } from "@/db/schema";
 import { historyStart } from "@/lib/time";
+import { toBillingType } from "./billing";
 import { clientInput, locationInput, type ClientInput, type LocationInput } from "./schemas";
 
 export class ConflictError extends Error {
@@ -18,9 +19,11 @@ export class NotFoundError extends Error {
   }
 }
 
+const toRow = (d: ReturnType<typeof clientInput.parse>) => ({ ...d, minBalance: d.minBalance == null ? null : d.minBalance.toFixed(2) });
+
 export async function createClient(db: Db, input: ClientInput) {
   const data = clientInput.parse(input);
-  const [row] = await db.insert(clients).values(data).returning();
+  const [row] = await db.insert(clients).values(toRow(data)).returning();
   return row;
 }
 
@@ -29,7 +32,7 @@ export async function updateClient(db: Db, id: string, input: ClientInput & { ac
   const data = clientInput.parse(rest);
   const [row] = await db
     .update(clients)
-    .set({ ...data, ...(active === undefined ? {} : { active }) })
+    .set({ ...toRow(data), ...(active === undefined ? {} : { active }) })
     .where(eq(clients.id, id))
     .returning();
   if (!row) throw new NotFoundError("CLIENT_NOT_FOUND");
@@ -95,6 +98,8 @@ export async function listClients(db: Db) {
       name: clients.name,
       periodStartDay: clients.periodStartDay,
       dueOffsetDays: clients.dueOffsetDays,
+      billingType: clients.billingType,
+      minBalance: clients.minBalance,
       active: clients.active,
       locationCount: sql<number>`count(${accessLocations.id})::int`,
     })
@@ -120,5 +125,5 @@ export async function getClientWithLocations(db: Db, id: string) {
     .innerJoin(poCustomers, eq(poCustomers.iCustomer, accessLocations.iCustomer))
     .where(eq(accessLocations.clientId, id))
     .orderBy(asc(accessLocations.sortOrder));
-  return { ...client, locations };
+  return { ...client, billingType: toBillingType(client.billingType), locations };
 }

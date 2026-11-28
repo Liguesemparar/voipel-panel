@@ -8,6 +8,7 @@ import {
   listUnlinkedPoCustomers,
   removeLocation,
   getClientWithLocations,
+  updateClient,
 } from "@/features/clients/service";
 import { useTestDb } from "../db/helpers";
 
@@ -21,6 +22,36 @@ async function seedPo() {
     { iCustomer: 28518, name: "Pre - COMERCIO - Casa das Chaves" },
   ]);
 }
+
+describe("tipo de cliente (pré/pós) e saldo mínimo", () => {
+  it("o padrão é pré-pago e sem saldo mínimo", async () => {
+    const c = await createClient(t.db, { name: "X", periodStartDay: 1, dueOffsetDays: 7 });
+    expect(c).toMatchObject({ billingType: "prepaid", minBalance: null });
+  });
+
+  it("cria pós-pago com saldo mínimo por local", async () => {
+    const c = await createClient(t.db, { name: "FUNDEX", periodStartDay: 1, dueOffsetDays: 7, billingType: "postpaid", minBalance: 30 });
+    expect(c).toMatchObject({ billingType: "postpaid", minBalance: "30.00" });
+  });
+
+  it("atualiza o tipo e permite limpar o saldo mínimo", async () => {
+    const c = await createClient(t.db, { name: "X", periodStartDay: 1, dueOffsetDays: 7, minBalance: 50 });
+    const up = await updateClient(t.db, c.id, { name: "X", periodStartDay: 1, dueOffsetDays: 7, billingType: "postpaid", minBalance: null });
+    expect(up).toMatchObject({ billingType: "postpaid", minBalance: null });
+  });
+
+  it.each([
+    [{ billingType: "mensal" as never }, /billingType/],
+    [{ minBalance: -1 }, /minBalance/],
+  ])("rejeita %j", async (over, msg) => {
+    await expect(createClient(t.db, { name: "X", periodStartDay: 1, dueOffsetDays: 7, ...over })).rejects.toThrow(msg);
+  });
+
+  it("a listagem traz o tipo e o saldo mínimo", async () => {
+    await createClient(t.db, { name: "FUNDEX", periodStartDay: 1, dueOffsetDays: 7, billingType: "postpaid", minBalance: 20 });
+    expect((await listClients(t.db))[0]).toMatchObject({ name: "FUNDEX", billingType: "postpaid", minBalance: "20.00" });
+  });
+});
 
 describe("createClient", () => {
   it("cria com período e vencimento", async () => {

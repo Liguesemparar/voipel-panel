@@ -38,9 +38,9 @@ function location(over: Partial<ReportLocation> = {}): ReportLocation {
   };
 }
 
-function data(locations: ReportLocation[], totals: Partial<ReportData["totals"]> = {}, branding: ReportBranding = BRANDING): ReportData {
+function data(locations: ReportLocation[], totals: Partial<ReportData["totals"]> = {}, branding: ReportBranding = BRANDING, billingType: "prepaid" | "postpaid" = "prepaid"): ReportData {
   return {
-    client: { name: "Casa das Chaves" },
+    client: { name: "Casa das Chaves", billingType },
     period,
     dueDate: "2026-11-07",
     generatedAt: new Date("2026-11-05T12:00:00Z"),
@@ -77,6 +77,29 @@ describe("renderReportPdf", () => {
     expect(text).toContain("R$ 75,84");
     expect(text).toContain("2 LINHAS C/5 CANAIS - 09/2026");
     expect(text).toContain("-R$ 80,00");
+  });
+
+  it("pré-pago mostra a seção de pagamentos/créditos e o aviso de que não abatem o total", async () => {
+    const loc = location({ credits: [{ at: new Date("2026-10-03T18:50:00Z"), label: "Crédito manual", amount: "-80.000000" }] });
+    const { text } = await textOf(await renderReportPdf(data([loc], { credits: "-80.000000" })));
+    expect(text).toContain("Pagamentos / créditos manuais");
+    expect(text).toContain("Pagamentos e créditos não são abatidos do total acima.");
+    expect(text).toContain("-R$ 80,00");
+  });
+
+  it("pós-pago NÃO mostra a seção de pagamentos/créditos nem o aviso sobre eles", async () => {
+    const { text } = await textOf(await renderReportPdf(data([location({ balance: null })], {}, BRANDING, "postpaid")));
+    expect(text).not.toContain("Pagamentos / créditos manuais");
+    expect(text).not.toContain("Pagamentos e créditos não são abatidos");
+    expect(text).toContain("Credits / Adjustments"); // ajustes (cobranças) continuam
+  });
+
+  it("a coluna 'Saldo disponível' só aparece quando algum local tem saldo (pós-pago não tem)", async () => {
+    const pos = await textOf(await renderReportPdf(data([location({ balance: null })], {}, BRANDING, "postpaid")));
+    expect(pos.text).not.toContain("Saldo disponível");
+    const pre = await textOf(await renderReportPdf(data([location({ balance: "75.840000" })])));
+    expect(pre.text).toContain("Saldo disponível");
+    expect(pre.text).toContain("R$ 75,84");
   });
 
   it("sem chamadas efetuadas mostra aviso e total R$ 0,00", async () => {

@@ -31,6 +31,10 @@ export const clients = pgTable("clients", {
   periodStartDay: integer("period_start_day").notNull().default(1),
   dueOffsetDays: integer("due_offset_days").notNull().default(7),
   notes: text("notes"),
+  /** "prepaid" | "postpaid". Pós-pago = uso ilimitado com acerto no fim do mês (créditos são só saldo operacional). */
+  billingType: text("billing_type").notNull().default("prepaid"),
+  /** Saldo mínimo (R$) por local; abaixo disso o dashboard alerta. Opcional. */
+  minBalance: numeric("min_balance", { precision: 14, scale: 2 }),
   active: boolean("active").notNull().default(true),
   createdAt: tstz("created_at").defaultNow().notNull(),
 });

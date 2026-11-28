@@ -5,15 +5,31 @@ import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { FormDialog, useFormDialog } from "@/components/form-dialog";
 import { FormField } from "@/components/form-field";
+import { SelectField } from "@/components/select-field";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { BILLING_LABEL } from "@/features/clients/billing";
 import { createClientAction, updateClientAction, type ActionState } from "./actions";
 
-type ClientLite = { id: string; name: string; periodStartDay: number; dueOffsetDays: number; notes: string | null; active: boolean };
+type ClientLite = {
+  id: string;
+  name: string;
+  periodStartDay: number;
+  dueOffsetDays: number;
+  notes: string | null;
+  active: boolean;
+  billingType: "prepaid" | "postpaid";
+  minBalance: string | null;
+};
+
+const TYPE_OPTIONS = [
+  { value: "prepaid", label: BILLING_LABEL.prepaid },
+  { value: "postpaid", label: BILLING_LABEL.postpaid },
+];
 
 function useOnSuccess(state: ActionState, message: string) {
   const dialog = useFormDialog();
@@ -47,6 +63,14 @@ function Fields({ defaults, withActive }: { defaults?: ClientLite; withActive?: 
       <FormField label="Nome do cliente" htmlFor="client-name">
         <Input id="client-name" name="name" required defaultValue={defaults?.name} className="h-9" autoComplete="off" />
       </FormField>
+      <div className="grid grid-cols-2 gap-4">
+        <FormField label="Tipo de cliente" htmlFor="billingType" hint="Pós-pago: uso ilimitado, acerto no fim do mês.">
+          <SelectField id="billingType" name="billingType" options={TYPE_OPTIONS} defaultValue={defaults?.billingType ?? "prepaid"} />
+        </FormField>
+        <FormField label="Saldo mínimo por local (R$)" htmlFor="minBalance" hint="Opcional. Abaixo disso, a home alerta.">
+          <Input id="minBalance" name="minBalance" type="number" min={0} step="0.01" inputMode="decimal" defaultValue={defaults?.minBalance ?? ""} className="h-9" placeholder="ex.: 30" />
+        </FormField>
+      </div>
       <div className="grid grid-cols-2 gap-4">
         <FormField label="Período começa no dia" htmlFor="periodStartDay" hint="De 1 a 28.">
           <Input id="periodStartDay" name="periodStartDay" type="number" min={1} max={28} required defaultValue={defaults?.periodStartDay ?? 1} className="h-9" />

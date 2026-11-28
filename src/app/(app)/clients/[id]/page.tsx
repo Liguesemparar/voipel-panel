@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/db/client";
+import { BILLING_LABEL } from "@/features/clients/billing";
 import { getClientWithLocations } from "@/features/clients/service";
 import { selectablePeriods } from "@/features/reports/generate";
 import { DEFAULT_KINDS, listXdrs } from "@/features/xdr/service";
@@ -54,7 +55,10 @@ export default async function ClientXdrPage({ params, searchParams }: { params: 
   const periods = selectablePeriods(new Date(), client.periodStartDay, 6);
   const key = (p: { year: number; month: number }) => `${p.year}-${String(p.month).padStart(2, "0")}`;
   const chosen = periods.find((p) => key(p) === sp.period) ?? periods[0];
-  const type = TYPES.find((t) => t.value === sp.tipo) ?? TYPES[0];
+  const postpaid = client.billingType === "postpaid";
+  // Pós-pago: créditos são recargas de saldo, não fazem parte da fatura — não há tipo nem cartão para eles.
+  const types = TYPES.filter((t) => !(postpaid && t.value === "creditos"));
+  const type = types.find((t) => t.value === sp.tipo) ?? types[0];
   const loc = client.locations.find((l) => String(l.iCustomer) === sp.loc);
   const page = Math.max(1, Number(sp.page) || 1);
   const q = sp.q?.trim() ?? "";
@@ -84,7 +88,7 @@ export default async function ClientXdrPage({ params, searchParams }: { params: 
     <div className="space-y-6">
       <PageHeader
         title={client.name}
-        description={`Período a partir do dia ${client.periodStartDay} · vencimento ${client.dueOffsetDays} dias após o fim · ${client.locations.length} ${client.locations.length === 1 ? "local" : "locais"}`}
+        description={`${BILLING_LABEL[client.billingType]} · período a partir do dia ${client.periodStartDay} · vencimento ${client.dueOffsetDays} dias após o fim · ${client.locations.length} ${client.locations.length === 1 ? "local" : "locais"}`}
         actions={
           <>
             <Link href={`/clients/${client.id}/locations`} className={buttonVariants({ variant: "outline", size: "lg" })}>
@@ -128,7 +132,7 @@ export default async function ClientXdrPage({ params, searchParams }: { params: 
                 </div>
                 <div className="grid min-w-0 gap-1.5">
                   <Label htmlFor="f-tipo">Tipo</Label>
-                  <SelectField id="f-tipo" name="tipo" defaultValue={type.value} options={TYPES.map((t) => ({ value: t.value, label: t.label }))} />
+                  <SelectField id="f-tipo" name="tipo" defaultValue={type.value} options={types.map((t) => ({ value: t.value, label: t.label }))} />
                 </div>
                 <div className="grid min-w-0 gap-1.5">
                   <Label htmlFor="f-q">Buscar</Label>
@@ -145,11 +149,11 @@ export default async function ClientXdrPage({ params, searchParams }: { params: 
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className={cn("grid grid-cols-2 gap-3", postpaid ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
             <Stat label="Chamadas efetuadas" value={formatBRL(s.call_out.amount)} hint={`${s.call_out.count.toLocaleString("pt-BR")} chamadas`} />
             <Stat label="Chamadas recebidas" value={s.call_in.count.toLocaleString("pt-BR")} hint="valor R$ 0,00 por chamada" />
             <Stat label="Ajustes (cobranças)" value={formatBRL(s.adjustment.amount)} hint={`${s.adjustment.count} lançamento(s)`} />
-            <Stat label="Pagamentos / créditos" value={formatBRL(s.credit.amount)} hint={`${s.credit.count} lançamento(s) · não abatem o total`} />
+            {!postpaid && <Stat label="Pagamentos / créditos" value={formatBRL(s.credit.amount)} hint={`${s.credit.count} lançamento(s) · não abatem o total`} />}
           </div>
 
           <Card className="gap-0 py-0">

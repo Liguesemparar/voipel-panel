@@ -221,6 +221,7 @@ export function ReportDocument({ data }: { data: ReportData }) {
   const adjustments = data.locations.flatMap((l) => withLoc(l.adjustments, l.name));
   const credits = data.locations.flatMap((l) => withLoc(l.credits, l.name));
   const multi = data.locations.length > 1;
+  const showBalance = data.locations.some((l) => l.balance !== null); // pós-pago não mostra saldo
 
   return (
     <Document title={`Extrato ${data.client.name}`} author="Voipel">
@@ -236,7 +237,7 @@ export function ReportDocument({ data }: { data: ReportData }) {
           <Text style={[{ width: 80 }, s.right]}>Chamadas</Text>
           <Text style={[{ width: 80 }, s.right]}>Ajustes</Text>
           <Text style={[{ width: 80 }, s.right]}>Subtotal</Text>
-          <Text style={[{ width: 90 }, s.right]}>Saldo disponível</Text>
+          {showBalance && <Text style={[{ width: 90 }, s.right]}>Saldo disponível</Text>}
         </View>
         {data.locations.map((l) => (
           <View key={l.iCustomer} style={s.row} wrap={false}>
@@ -244,7 +245,7 @@ export function ReportDocument({ data }: { data: ReportData }) {
             <Text style={[{ width: 80 }, s.right]}>{formatBRL(l.totals.calls)}</Text>
             <Text style={[{ width: 80 }, s.right]}>{formatBRL(l.totals.adjustments)}</Text>
             <Text style={[{ width: 80 }, s.right]}>{formatBRL(l.totals.subtotal)}</Text>
-            <Text style={[{ width: 90 }, s.right]}>{l.balance === null ? "—" : formatBRL(l.balance)}</Text>
+            {showBalance && <Text style={[{ width: 90 }, s.right]}>{l.balance === null ? "—" : formatBRL(l.balance)}</Text>}
           </View>
         ))}
         <View style={[s.total, { marginTop: 4 }]}>
@@ -254,9 +255,13 @@ export function ReportDocument({ data }: { data: ReportData }) {
 
         <Text style={s.h2}>Credits / Adjustments</Text>
         <MoneyTable rows={adjustments} empty="Nenhum ajuste no período." />
-        <Text style={s.h2}>Pagamentos / créditos manuais</Text>
-        <MoneyTable rows={credits} empty="Nenhum pagamento ou crédito no período." />
-        <Text style={[s.muted, { marginTop: 3 }]}>Pagamentos e créditos não são abatidos do total acima.</Text>
+        {data.client.billingType === "prepaid" && (
+          <>
+            <Text style={s.h2}>Pagamentos / créditos manuais</Text>
+            <MoneyTable rows={credits} empty="Nenhum pagamento ou crédito no período." />
+            <Text style={[s.muted, { marginTop: 3 }]}>Pagamentos e créditos não são abatidos do total acima.</Text>
+          </>
+        )}
         {data.unclassified.count > 0 && (
           <Text style={[s.warn, { marginTop: 8 }]}>
             Atenção: {data.unclassified.count} lançamento(s) de tipo não reconhecido, somando {formatBRL(data.unclassified.total)}, não constam neste extrato. Conferir no PortaOne.
