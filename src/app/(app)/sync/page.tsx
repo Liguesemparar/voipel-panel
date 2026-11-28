@@ -40,7 +40,7 @@ export default async function SyncPage() {
     <div className="space-y-6">
       <PageHeader
         title="Sincronização"
-        description="Os dados do PortaOne são atualizados de hora em hora e, de novo, na hora de gerar cada relatório. “Carregar histórico” busca tudo desde o dia 1º do mês anterior para os locais que ainda não têm."
+        description="Os dados do PortaOne são atualizados de hora em hora e, de novo, na hora de gerar cada relatório. “Carregar histórico” busca o histórico necessário ao dashboard (desde a segunda-feira da semana do dia 1º do mês anterior) para os locais que ainda não têm."
         actions={
           <div className="flex gap-2">
             <LoadHistoryButton size="lg" />

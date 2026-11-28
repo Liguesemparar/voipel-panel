@@ -1,24 +1,34 @@
-import { and, gte, inArray, lt, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { Db } from "@/db/client";
-import { accessLocations, xdrs } from "@/db/schema";
 import { sumMoney } from "@/lib/money";
 import { ZONE } from "@/lib/time";
+import { dailyTotals } from "./daily-totals";
 
 export type DayPoint = { day: number; amount: string };
+/** Ponto do mês atual: inclui a média móvel dos 7 dias terminados nele (atravessa a virada de mês). */
+export type CurrentPoint = DayPoint & { avg7: string };
 
-export type MonthSeries = { label: string; points: DayPoint[]; total: string };
+export type BusinessDayStats = { total: string; days: number; average: string };
 
 export type DailyConsumption = {
-  current: MonthSeries;
-  previous: MonthSeries & { samePeriodTotal: string };
-  /** Último dia (de hoje) incluído na série do mês atual. */
+  current: { label: string; points: CurrentPoint[]; total: string };
+  previous: { label: string; points: DayPoint[]; total: string; samePeriodTotal: string };
+  /** Último dia (hoje) incluído na série do mês atual. */
   throughDay: number;
-  /** (atual − anterior no mesmo período) / anterior no mesmo período × 100; null se o anterior foi zero. */
-  variationPct: number | null;
+  /**
+   * Média por dia útil (seg–sex) no mesmo período (dias 1..hoje) dos dois meses. Normaliza meses com
+   * quantidades diferentes de segundas, sextas e fins de semana.
+   */
+  businessDays: {
+    current: BusinessDayStats;
+    previous: BusinessDayStats;
+    /** (média atual − média anterior) / média anterior × 100; null se a média anterior foi zero. */
+    variationPct: number | null;
+  };
 };
 
 const label = (m: DateTime) => m.setLocale("pt-BR").toFormat("LLLL 'de' yyyy");
+const isBusinessDay = (d: DateTime) => d.weekday <= 5;
 
 /**
  * Consumo diário (R$) de todos os clientes: soma das chamadas efetuadas dos locais vinculados,
@@ -29,38 +39,45 @@ export async function dailyConsumption(db: Db, now: Date = new Date()): Promise<
   const curStart = nowSp.startOf("month");
   const prevStart = curStart.minus({ months: 1 });
   const nextStart = curStart.plus({ months: 1 });
-
-  // ZONE é uma constante do código (não vem de entrada de usuário): literal para o GROUP BY casar com o SELECT.
-const day = sql<string>`to_char(${xdrs.connectTime} at time zone ${sql.raw(`'${ZONE}'`)}, 'YYYY-MM-DD')`;
-  const rows = await db
-    .select({ d: day, total: sql<string>`sum(${xdrs.chargedAmount})::text` })
-    .from(xdrs)
-    .where(
-      and(
-        sql`${xdrs.kind} = 'call_out'`,
-        inArray(xdrs.iCustomer, db.select({ i: accessLocations.iCustomer }).from(accessLocations)),
-        gte(xdrs.connectTime, prevStart.toUTC().toJSDate()),
-        lt(xdrs.connectTime, nextStart.toUTC().toJSDate()),
-      ),
-    )
-    .groupBy(day);
-  const byDate = new Map(rows.map((r) => [r.d, r.total]));
-
-  const series = (start: DateTime, days: number): MonthSeries => {
-    const points = Array.from({ length: days }, (_, i) => {
-      const d = i + 1;
-      const key = start.set({ day: d }).toFormat("yyyy-MM-dd");
-      return { day: d, amount: sumMoney([byDate.get(key) ?? "0"]) };
-    });
-    return { label: label(start), points, total: sumMoney(points.map((p) => p.amount)) };
-  };
+  const byDate = await dailyTotals(db, prevStart.toUTC().toJSDate(), nextStart.toUTC().toJSDate());
 
   const throughDay = nowSp.day;
-  const current = series(curStart, throughDay);
-  const previousFull = series(prevStart, prevStart.daysInMonth!);
-  const samePeriodTotal = sumMoney(previousFull.points.filter((p) => p.day <= throughDay).map((p) => p.amount));
-  const prevSame = Number(samePeriodTotal);
-  const variationPct = prevSame > 0 ? ((Number(current.total) - prevSame) / prevSame) * 100 : null;
+  const amountOn = (start: DateTime, day: number) => sumMoney([byDate.get(start.set({ day }).toFormat("yyyy-MM-dd")) ?? "0"]);
+  const days = (start: DateTime, n: number): DayPoint[] => Array.from({ length: n }, (_, i) => ({ day: i + 1, amount: amountOn(start, i + 1) }));
 
-  return { current, previous: { ...previousFull, samePeriodTotal }, throughDay, variationPct };
+  const prevPoints = days(prevStart, prevStart.daysInMonth!);
+  const curBase = days(curStart, throughDay);
+
+  // Média móvel de 7 dias sobre a linha do tempo contínua (mês anterior + mês atual).
+  const timeline = [...prevPoints, ...curBase].map((p) => Number(p.amount));
+  const curPoints: CurrentPoint[] = curBase.map((p, i) => {
+    const end = prevPoints.length + i;
+    const window = timeline.slice(end - 6, end + 1);
+    return { ...p, avg7: sumMoney([String(window.reduce((a, b) => a + b, 0) / 7)]) };
+  });
+
+  const stats = (start: DateTime, points: DayPoint[]): BusinessDayStats => {
+    const biz = points.filter((p) => p.day <= throughDay && isBusinessDay(start.set({ day: p.day })));
+    const total = sumMoney(biz.map((p) => p.amount));
+    return { total, days: biz.length, average: biz.length ? sumMoney([String(Number(total) / biz.length)]) : "0.000000" };
+  };
+  const curStats = stats(curStart, curBase);
+  const prevStats = stats(prevStart, prevPoints);
+  const prevAvg = Number(prevStats.average);
+
+  return {
+    current: { label: label(curStart), points: curPoints, total: sumMoney(curBase.map((p) => p.amount)) },
+    previous: {
+      label: label(prevStart),
+      points: prevPoints,
+      total: sumMoney(prevPoints.map((p) => p.amount)),
+      samePeriodTotal: sumMoney(prevPoints.filter((p) => p.day <= throughDay).map((p) => p.amount)),
+    },
+    throughDay,
+    businessDays: {
+      current: curStats,
+      previous: prevStats,
+      variationPct: prevAvg > 0 ? ((Number(curStats.average) - prevAvg) / prevAvg) * 100 : null,
+    },
+  };
 }

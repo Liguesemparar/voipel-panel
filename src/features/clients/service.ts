@@ -1,7 +1,7 @@
 import { asc, eq, ilike, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { accessLocations, clients, poCustomers } from "@/db/schema";
-import { previousMonthStart } from "@/lib/time";
+import { historyStart } from "@/lib/time";
 import { clientInput, locationInput, type ClientInput, type LocationInput } from "./schemas";
 
 export class ConflictError extends Error {
@@ -53,7 +53,7 @@ export async function addLocation(db: Db, input: LocationInput, opts: AddLocatio
     .select({ next: sql<number>`coalesce(max(${accessLocations.sortOrder}), -1) + 1` })
     .from(accessLocations)
     .where(eq(accessLocations.clientId, data.clientId));
-  const from = previousMonthStart(now); // o dashboard compara mês atual × anterior, então o histórico começa no dia 1º do anterior
+  const from = historyStart(now); // dashboard: semanas completas do mês anterior (seg da semana do dia 1º)
 
   let row;
   try {

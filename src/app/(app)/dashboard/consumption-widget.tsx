@@ -1,10 +1,11 @@
 import { AlertTriangle, BarChart3, TrendingDown, TrendingUp } from "lucide-react";
+import { DateTime } from "luxon";
 import { EmptyState } from "@/components/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDb } from "@/db/client";
 import { dailyConsumption } from "@/features/dashboard/consumption";
 import { historyCoverage } from "@/features/sync/history";
-import { formatSaoPaulo, previousMonthStart } from "@/lib/time";
+import { formatSaoPaulo, historyStart, ZONE } from "@/lib/time";
 import { formatBRL } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { ConsumptionChart, type ChartDay } from "./consumption-chart";
@@ -15,18 +16,26 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export async function ConsumptionWidget() {
   const now = new Date();
   const d = await dailyConsumption(getDb(), now);
-  const since = previousMonthStart(now);
+  const since = historyStart(now);
   const coverage = await historyCoverage(getDb(), since);
   const empty = Number(d.current.total) === 0 && Number(d.previous.total) === 0;
 
-  const days = Math.max(d.current.points.length, d.previous.points.length);
-  const data: ChartDay[] = Array.from({ length: days }, (_, i) => ({
-    day: i + 1,
-    current: d.current.points[i] ? Number(d.current.points[i].amount) : null,
-    previous: d.previous.points[i] ? Number(d.previous.points[i].amount) : null,
-  }));
+  const nowSp = DateTime.fromJSDate(now, { zone: ZONE });
+  const monthStart = nowSp.startOf("month");
+  const data: ChartDay[] = Array.from({ length: monthStart.daysInMonth! }, (_, i) => {
+    const day = i + 1;
+    const date = monthStart.set({ day }).setLocale("pt-BR");
+    const point = d.current.points[i];
+    return {
+      day,
+      weekday: cap(date.toFormat("ccc").replace(".", "")),
+      weekend: date.weekday >= 6,
+      current: point ? Number(point.amount) : null,
+      avg7: point ? Number(point.avg7) : null,
+    };
+  });
 
-  const pct = d.variationPct;
+  const pct = d.businessDays.variationPct;
   const up = pct !== null && pct >= 0;
 
   if (empty) {
@@ -53,8 +62,12 @@ export async function ConsumptionWidget() {
         <StatCard label={`${cap(d.current.label)} (até o dia ${d.throughDay})`} value={formatBRL(d.current.total)} hint="consumo acumulado no mês" />
         <StatCard label={`${cap(d.previous.label)} (dias 1 a ${d.throughDay})`} value={formatBRL(d.previous.samePeriodTotal)} hint="mesmo período do mês anterior" muted />
         <StatCard
-          label="Variação"
-          hint={pct === null ? "sem consumo no mês anterior para comparar" : "sobre o mesmo período do mês anterior"}
+          label="Variação por dia útil"
+          hint={
+            pct === null
+              ? "sem consumo no mês anterior para comparar"
+              : `média por dia útil: ${formatBRL(d.businessDays.current.average)} × ${formatBRL(d.businessDays.previous.average)} no mês anterior`
+          }
           valueClassName={pct === null ? "text-muted-foreground" : up ? "text-emerald-600" : "text-destructive"}
           value={
             pct === null ? (
@@ -72,9 +85,10 @@ export async function ConsumptionWidget() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Consumo diário — todos os clientes</CardTitle>
+          <CardTitle>Consumo diário — {cap(d.current.label)}</CardTitle>
           <CardDescription>
-            Valor em R$ das chamadas efetuadas por dia, somando os locais vinculados. Ajustes e pagamentos não entram.
+            Valor em R$ das chamadas efetuadas por dia, somando os locais vinculados (ajustes e pagamentos não entram). A linha laranja é a média
+            móvel de 7 dias, que atenua a diferença entre dias úteis e fins de semana (sombreados).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -84,15 +98,15 @@ export async function ConsumptionWidget() {
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>
                   {coverage.missing === coverage.total ? "Nenhum local tem" : `${coverage.missing} de ${coverage.total} locais não têm`} o histórico completo desde{" "}
-                  {formatSaoPaulo(since).slice(0, 10)}: o consumo de {d.previous.label} pode estar incompleto no gráfico.
+                  {formatSaoPaulo(since).slice(0, 10)}: as semanas de {d.previous.label} podem estar incompletas no comparativo.
                 </span>
               </p>
               <LoadHistoryButton />
             </div>
           )}
-          <ConsumptionChart data={data} currentLabel={cap(d.current.label)} previousLabel={cap(d.previous.label)} />
+          <ConsumptionChart data={data} monthLabel={cap(d.current.label)} />
           <p className="text-xs text-muted-foreground">
-            O último ponto do mês atual é o dia de hoje, ainda em andamento: o valor sobe a cada sincronização (de hora em hora). Os dias seguem o horário de Brasília.
+            O último ponto é o dia de hoje, ainda em andamento: o valor sobe a cada sincronização (de hora em hora). Os dias seguem o horário de Brasília.
           </p>
         </CardContent>
       </Card>

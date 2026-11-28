@@ -103,19 +103,19 @@ describe("dailyConsumption", () => {
     const r = await dailyConsumption(t.db, NOW);
     expect(r.previous.total).toBe("110.000000");
     expect(r.previous.samePeriodTotal).toBe("10.000000");
-    expect(r.variationPct).toBeCloseTo(50, 5);
+    expect(r.businessDays.variationPct).toBeCloseTo(50, 5); // 20 dias úteis em cada período: média 0,75 × 0,50
   });
 
   it("sem consumo no período anterior a variação é null (sem divisão por zero)", async () => {
     await seed();
     await t.db.insert(xdrs).values([x(1, "call_out", "2026-11-05T15:00:00Z", "15")]);
-    expect((await dailyConsumption(t.db, NOW)).variationPct).toBeNull();
+    expect((await dailyConsumption(t.db, NOW)).businessDays.variationPct).toBeNull();
   });
 
   it("queda no consumo dá variação negativa", async () => {
     await seed();
     await t.db.insert(xdrs).values([x(1, "call_out", "2026-11-05T15:00:00Z", "5"), x(1, "call_out", "2026-10-05T15:00:00Z", "20")]);
-    expect((await dailyConsumption(t.db, NOW)).variationPct).toBeCloseTo(-75, 5);
+    expect((await dailyConsumption(t.db, NOW)).businessDays.variationPct).toBeCloseTo(-75, 5);
   });
 
   it("respeita o tamanho dos meses (31/03 → fevereiro com 28 dias)", async () => {
@@ -137,5 +137,54 @@ describe("dailyConsumption", () => {
     expect(r.current.total).toBe("0.000000");
     expect(r.previous.total).toBe("0.000000");
     expect(r.current.points.every((p) => p.amount === "0.000000")).toBe(true);
+  });
+
+  describe("média por dia útil (seg–sex)", () => {
+    it("fim de semana não entra na média nem nos dias contados", async () => {
+      await seed();
+      await t.db.insert(xdrs).values([
+        x(1, "call_out", "2026-11-05T15:00:00Z", "20"), // qui 05/11
+        x(1, "call_out", "2026-11-07T15:00:00Z", "1000"), // sáb 07/11 — ignorado na média
+        x(1, "call_out", "2026-11-08T15:00:00Z", "1000"), // dom 08/11 — ignorado na média
+      ]);
+      const r = await dailyConsumption(t.db, NOW);
+      expect(r.businessDays.current.days).toBe(20);
+      expect(r.businessDays.current.total).toBe("20.000000");
+      expect(r.businessDays.current.average).toBe("1.000000");
+    });
+
+    it("normaliza meses com quantidades diferentes de dias úteis (totais diferentes, média igual → variação 0)", async () => {
+      await seed();
+      // 10/12/2026 (quinta): dezembro 1–10 tem 8 dias úteis; novembro 1–10 tem 7.
+      await t.db.insert(xdrs).values([
+        x(1, "call_out", "2026-12-02T15:00:00Z", "80"), // ter 02/12 (útil) → média 80/8 = 10
+        x(1, "call_out", "2026-11-03T15:00:00Z", "70"), // ter 03/11 (útil) → média 70/7 = 10
+      ]);
+      const r = await dailyConsumption(t.db, new Date("2026-12-10T15:00:00Z"));
+      expect(r.businessDays.current).toMatchObject({ days: 8, average: "10.000000" });
+      expect(r.businessDays.previous).toMatchObject({ days: 7, average: "10.000000" });
+      expect(r.businessDays.variationPct).toBeCloseTo(0, 5);
+      expect(Number(r.current.total) / Number(r.previous.samePeriodTotal)).toBeGreaterThan(1.1); // por total pareceria +14%
+    });
+  });
+
+  describe("média móvel de 7 dias", () => {
+    it("cada ponto do mês atual traz a média dos 7 dias terminados nele, inclusive dias do mês anterior", async () => {
+      await seed();
+      await t.db.insert(xdrs).values([
+        ...[28, 29, 30, 31].map((d) => x(1, "call_out", `2026-10-${d}T15:00:00Z`, "7")),
+        ...[1, 2, 3].map((d) => x(1, "call_out", `2026-11-0${d}T15:00:00Z`, "14")),
+      ]);
+      const r = await dailyConsumption(t.db, new Date("2026-11-10T15:00:00Z"));
+      const avg = (day: number) => r.current.points.find((p) => p.day === day)!.avg7;
+      expect(avg(3)).toBe("10.000000"); // (7×4 + 14×3) / 7 — cruza a virada de mês
+      expect(avg(1)).toBe("6.000000"); // 26/10..01/11: (7×4 + 14) / 7
+      expect(avg(10)).toBe("0.000000"); // 04–10/11 sem consumo
+    });
+
+    it("quem não tem consumo algum fica com média 0", async () => {
+      const r = await dailyConsumption(t.db, NOW);
+      expect(r.current.points.every((p) => p.avg7 === "0.000000")).toBe(true);
+    });
   });
 });

@@ -45,3 +45,30 @@ export function formatDuration(seconds: number): string {
 export function previousMonthStart(now: Date): Date {
   return DateTime.fromJSDate(now, { zone: ZONE }).startOf("month").minus({ months: 1 }).toUTC().toJSDate();
 }
+
+/**
+ * Início do histórico necessário ao dashboard: a segunda-feira (00:00 BRT) da semana que contém o dia 1º do
+ * mês anterior — assim as semanas do mês anterior (atribuídas pela quinta-feira) vêm completas.
+ */
+export function historyStart(now: Date): Date {
+  return DateTime.fromJSDate(previousMonthStart(now), { zone: ZONE }).startOf("week").toUTC().toJSDate();
+}
+
+export type MonthWeek = { index: number; start: string; end: string };
+
+/**
+ * Semanas (segunda a domingo) de um mês. Cada semana pertence ao mês que contém a sua QUINTA-FEIRA,
+ * então todas têm 7 dias completos (podem invadir o mês vizinho) e o mês tem 4 ou 5 semanas.
+ * Datas em 'YYYY-MM-DD' (calendário, sem fuso).
+ */
+export function monthWeeks(year: number, month: number): MonthWeek[] {
+  let thursday = DateTime.fromObject({ year, month, day: 1 }, { zone: "utc" });
+  while (thursday.weekday !== 4) thursday = thursday.plus({ days: 1 });
+  const weeks: MonthWeek[] = [];
+  while (thursday.month === month) {
+    const monday = thursday.minus({ days: 3 });
+    weeks.push({ index: weeks.length + 1, start: monday.toISODate()!, end: monday.plus({ days: 6 }).toISODate()! });
+    thursday = thursday.plus({ days: 7 });
+  }
+  return weeks;
+}

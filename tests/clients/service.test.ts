@@ -39,12 +39,12 @@ describe("createClient", () => {
 });
 
 describe("addLocation", () => {
-  it("vincula, grava first_synced_from = dia 1º do mês anterior e dispara o backfill", async () => {
+  it("vincula, grava first_synced_from = segunda-feira da semana do dia 1º do mês anterior e dispara o backfill", async () => {
     await seedPo();
     const c = await createClient(t.db, { name: "REDE MODELO", periodStartDay: 26, dueOffsetDays: 7 });
     const onLinked = vi.fn();
     const loc = await addLocation(t.db, { clientId: c.id, iCustomer: 15192, name: "Riviera" }, { now: () => NOW, onLinked });
-    expect(loc.firstSyncedFrom!.toISOString()).toBe("2026-10-01T03:00:00.000Z");
+    expect(loc.firstSyncedFrom!.toISOString()).toBe("2026-09-28T03:00:00.000Z"); // 01/10/2026 é quinta → segunda 28/09
     expect(onLinked).toHaveBeenCalledWith(15192);
   });
 

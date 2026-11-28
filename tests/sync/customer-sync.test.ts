@@ -59,10 +59,10 @@ describe("syncCustomerXdrs", () => {
     expect(row.chargedAmount).toBe("0.290000");
   });
 
-  it("sem cursor busca desde o dia 1º do mês anterior; depois usa synced_to − 3h", async () => {
+  it("sem cursor busca desde a segunda-feira da semana do dia 1º do mês anterior; depois usa synced_to − 3h", async () => {
     const first = fakePo(sample);
     await syncCustomerXdrs({ db: t.db, po: first.po, now: () => NOW }, 28518);
-    expect(first.calls[0].from.toISOString()).toBe("2026-10-01T03:00:00.000Z");
+    expect(first.calls[0].from.toISOString()).toBe("2026-09-28T03:00:00.000Z");
     expect(first.calls[0].to.toISOString()).toBe(NOW.toISOString());
     const [state] = await t.db.select().from(syncState).where(eq(syncState.iCustomer, 28518));
     expect(state.syncedTo.toISOString()).toBe(NOW.toISOString());
@@ -113,7 +113,7 @@ describe("cobertura do histórico (access_locations.first_synced_from)", () => {
   it("sem cobertura registrada, a primeira sincronização bem-sucedida a define", async () => {
     await linked(null);
     await syncCustomerXdrs({ db: t.db, po: fakePo([]).po, now: () => NOW }, 28518);
-    expect((await coverage())!.toISOString()).toBe("2026-10-01T03:00:00.000Z");
+    expect((await coverage())!.toISOString()).toBe("2026-09-28T03:00:00.000Z");
   });
 
   it("sincronização que falha não altera a cobertura", async () => {
