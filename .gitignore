@@ -1,0 +1,6 @@
+.env*.local
+.env
+docs/samples/
+.superpowers/
+node_modules/
+.next/
