@@ -10,6 +10,11 @@ export function createAuth(db: Db, secret: string, baseURL?: string) {
     secret,
     baseURL,
     emailAndPassword: { enabled: true, disableSignUp: true },
+    user: {
+      additionalFields: {
+        role: { type: "string", required: false, defaultValue: "common", input: false },
+      },
+    },
   });
 }
 

@@ -105,6 +105,8 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  /** "admin" | "common" — só admin gerencia usuários. */
+  role: text("role").notNull().default("common"),
   createdAt: tstz("created_at").defaultNow().notNull(),
   updatedAt: tstz("updated_at").defaultNow().notNull(),
 });

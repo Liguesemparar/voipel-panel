@@ -28,11 +28,16 @@ Painel interno `voipel-panel` na Vercel (plano Hobby) + Postgres do Marketplace 
 
 ## 3. Usuários da equipe
 
-Não há cadastro público. Crie cada usuário apontando para o banco de produção:
+Não há cadastro público. Dois tipos de usuário: **admin** (também gerencia usuários) e **comum** (usa o painel, sem a tela de Usuários).
+
+O primeiro administrador é criado pelo terminal, apontando para o banco de produção (pelo terminal o tipo padrão é `admin`):
 
 ```bash
 DATABASE_URL=... BETTER_AUTH_SECRET=... npm run user:create -- pessoa@empresa.com "senha-forte" "Nome da Pessoa"
+# para um usuário comum: acrescente  --role common
 ```
+
+Depois disso, administradores criam, editam, redefinem a senha e excluem usuários em **Usuários** no painel. Regras: ninguém exclui a si mesmo, o último admin não pode ser excluído nem rebaixado, e redefinir a senha encerra as sessões abertas. A migration que introduziu os tipos promove os usuários que já existiam a admin.
 
 ## 4. Sincronização horária (cron-job.org)
 

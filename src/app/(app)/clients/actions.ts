@@ -36,7 +36,7 @@ export async function createClientAction(_prev: ActionState, form: FormData): Pr
     return { error: "Dados inválidos: confira o nome, o dia inicial (1–28) e o vencimento (0–30 dias)." };
   }
   revalidatePath("/clients");
-  redirect(`/clients/${id}`);
+  redirect(`/clients/${id}/edit`);
 }
 
 export async function updateClientAction(id: string, _prev: ActionState, form: FormData): Promise<ActionState> {
@@ -53,6 +53,7 @@ export async function updateClientAction(id: string, _prev: ActionState, form: F
     return { error: "Dados inválidos: confira o nome, o dia inicial (1–28) e o vencimento (0–30 dias)." };
   }
   revalidatePath(`/clients/${id}`);
+  revalidatePath(`/clients/${id}/edit`);
   return { ok: true };
 }
 
@@ -75,22 +76,24 @@ export async function addLocationAction(clientId: string, form: FormData): Promi
     );
   } catch (e) {
     if (e instanceof ConflictError || e instanceof NotFoundError) {
-      redirect(`/clients/${clientId}?erro=${e.code}`);
+      redirect(`/clients/${clientId}/edit?erro=${e.code}`);
     }
     throw e;
   }
   revalidatePath(`/clients/${clientId}`);
+  revalidatePath(`/clients/${clientId}/edit`);
 }
 
 export async function removeLocationAction(clientId: string, locationId: string): Promise<void> {
   await requireUser();
   await removeLocation(getDb(), locationId);
   revalidatePath(`/clients/${clientId}`);
+  revalidatePath(`/clients/${clientId}/edit`);
 }
 
 export async function refreshPoCustomersAction(clientId: string): Promise<void> {
   await requireUser();
   const deps = buildSyncDeps();
   await syncPoCustomers(deps);
-  revalidatePath(`/clients/${clientId}`);
+  revalidatePath(`/clients/${clientId}/edit`);
 }

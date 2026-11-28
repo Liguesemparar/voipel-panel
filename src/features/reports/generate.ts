@@ -31,13 +31,14 @@ export class ClientNotFoundError extends Error {
 
 export type GenerateDeps = SyncDeps & { sleep?: (ms: number) => Promise<void>; busyRetries?: number };
 
-/** Períodos oferecidos na tela: o corrente (que contém "agora") e o anterior. */
-export function selectablePeriods(now: Date, startDay: number): { label: string; year: number; month: number }[] {
+/** Períodos oferecidos na tela: o corrente (que contém "agora") e os `count - 1` anteriores. */
+export function selectablePeriods(now: Date, startDay: number, count = 2): { label: string; year: number; month: number }[] {
   const sp = DateTime.fromJSDate(now, { zone: ZONE });
   let year = sp.year;
   let month = sp.month;
   if (periodStartingIn(year, month, startDay).startsAt > now) ({ year, month } = prevMonth(year, month));
-  const list = [{ year, month }, prevMonth(year, month)];
+  const list = [{ year, month }];
+  while (list.length < count) list.push(prevMonth(list.at(-1)!.year, list.at(-1)!.month));
   return list.map(({ year, month }) => {
     const p = periodStartingIn(year, month, startDay);
     const last = p.lastDay.split("-").reverse().join("/");

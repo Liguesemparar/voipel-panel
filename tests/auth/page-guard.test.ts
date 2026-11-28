@@ -14,7 +14,13 @@ describe("autenticação por página", () => {
   it.each(pages(root).map((p) => [path.relative(root, p), p]))(
     "%s chama requireUser() (o layout sozinho não protege requisições RSC diretas)",
     (_rel, file) => {
-      expect(readFileSync(file as string, "utf8")).toMatch(/await requireUser\(\)/);
+      expect(readFileSync(file as string, "utf8")).toMatch(/await require(User|Admin)\(\)/);
     },
   );
+
+  const usersRoot = path.join(root, "users");
+  const userPages = pages(usersRoot).map((p) => [path.relative(root, p), p]);
+  it.each(userPages)("%s exige requireAdmin() (gestão de usuários é só para admin)", (_rel, file) => {
+    expect(readFileSync(file as string, "utf8")).toMatch(/await requireAdmin\(\)/);
+  });
 });

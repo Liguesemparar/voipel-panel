@@ -2,21 +2,22 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { FileText, LogOut, RefreshCw, Users, type LucideIcon } from "lucide-react";
+import { FileText, LogOut, RefreshCw, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
-const ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
+const ITEMS: { href: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
   { href: "/clients", label: "Clientes", icon: Users },
   { href: "/reports", label: "Relatórios", icon: FileText },
   { href: "/sync", label: "Sincronização", icon: RefreshCw },
+  { href: "/users", label: "Usuários", icon: ShieldCheck, adminOnly: true },
 ];
 
-export function AppNav({ orientation = "vertical" }: { orientation?: "vertical" | "horizontal" }) {
+export function AppNav({ orientation = "vertical", isAdmin = false }: { orientation?: "vertical" | "horizontal"; isAdmin?: boolean }) {
   const pathname = usePathname();
   return (
     <nav className={cn("flex gap-1", orientation === "vertical" ? "flex-col" : "flex-row overflow-x-auto")} aria-label="Principal">
-      {ITEMS.map(({ href, label, icon: Icon }) => {
+      {ITEMS.filter((i) => !i.adminOnly || isAdmin).map(({ href, label, icon: Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link

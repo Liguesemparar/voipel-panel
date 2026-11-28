@@ -123,4 +123,13 @@ describe("selectablePeriods", () => {
       [2026, 11],
     ]);
   });
+
+  it("aceita uma quantidade maior de períodos (visualização de XDR)", () => {
+    expect(selectablePeriods(NOW, 26, 4).map((p) => p.label)).toEqual([
+      "26/11/2026 a 25/12/2026",
+      "26/10/2026 a 25/11/2026",
+      "26/09/2026 a 25/10/2026",
+      "26/08/2026 a 25/09/2026",
+    ]);
+  });
 });

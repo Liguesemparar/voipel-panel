@@ -15,6 +15,13 @@
       "when": 1795898739357,
       "tag": "0001_green_hairball",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795901970415,
+      "tag": "0002_dapper_roxanne_simpson",
+      "breakpoints": true
     }
   ]
 }

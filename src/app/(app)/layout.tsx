@@ -9,14 +9,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <aside className="sticky top-0 hidden h-screen flex-col gap-6 bg-sidebar p-4 text-sidebar-foreground md:flex">
         <Brand inverted className="px-1 pt-1" />
         <div className="flex-1">
-          <AppNav />
+          <AppNav isAdmin={user.role === "admin"} />
         </div>
         <SignOutButton email={user.email} />
       </aside>
 
       <header className="flex items-center gap-4 overflow-x-auto bg-sidebar px-4 py-3 text-sidebar-foreground md:hidden">
         <Brand inverted />
-        <AppNav orientation="horizontal" />
+        <AppNav orientation="horizontal" isAdmin={user.role === "admin"} />
       </header>
 
       <main className="min-w-0 p-5 md:p-10">
