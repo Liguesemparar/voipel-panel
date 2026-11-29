@@ -11,7 +11,7 @@ const call = (i: number, amount: string, description: string): CallRow => ({
   amount,
 });
 
-/** Extrato fictício, só para pré-visualizar o cabeçalho e o rodapé configurados. */
+/** Conta fictícia, só para pré-visualizar o cabeçalho e o rodapé configurados. */
 export function sampleReportData(branding: ReportBranding): ReportData {
   const outgoing = Array.from({ length: 8 }, (_, i) =>
     call(i, i % 2 ? "0.290000" : "0.070000", i % 2 ? "2_BR-21_Outras-Cell" : "1_BR-21_RJO_OI-Fixed"),

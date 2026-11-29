@@ -33,7 +33,7 @@ export function BrandingPreview({
       )}
       <div className="mt-3 space-y-1">
         <p className="text-[11px] font-medium">Cliente de Exemplo</p>
-        <p className="text-[7px] text-[#555]">Extrato de utilização — período de 01/10/2026 a 31/10/2026</p>
+        <p className="text-[7px] text-[#555]">Conta de telefonia — período de 01/10/2026 a 31/10/2026</p>
         <div className="mt-3 space-y-1.5">
           {[100, 92, 96, 70, 88, 64].map((w, i) => (
             <div key={i} className="h-1.5 rounded-sm bg-[#e6e9ef]" style={{ width: `${w}%` }} />

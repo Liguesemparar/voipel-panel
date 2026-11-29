@@ -20,7 +20,7 @@ export default async function ClientsPage() {
     <>
       <PageHeader
         title="Clientes"
-        description="Cada cliente reúne seus locais de acesso e define o período e o vencimento do extrato."
+        description="Cada cliente reúne seus locais de acesso e define o período e o vencimento da conta."
         actions={<CreateClientDialog />}
       />
       <Card className="gap-0 py-0">

@@ -23,6 +23,29 @@ async function seedPo() {
   ]);
 }
 
+describe("e-mail de cobrança do cliente", () => {
+  it("guarda o e-mail em minúsculas e sem espaços", async () => {
+    const c = await createClient(t.db, { name: "X", periodStartDay: 1, dueOffsetDays: 7, email: "  Contato@Empresa.COM " });
+    expect(c.email).toBe("contato@empresa.com");
+  });
+
+  it("é opcional: ausente ou vazio vira null", async () => {
+    expect((await createClient(t.db, { name: "A", periodStartDay: 1, dueOffsetDays: 7 })).email).toBeNull();
+    expect((await createClient(t.db, { name: "B", periodStartDay: 1, dueOffsetDays: 7, email: "" })).email).toBeNull();
+  });
+
+  it("rejeita e-mail inválido", async () => {
+    await expect(createClient(t.db, { name: "X", periodStartDay: 1, dueOffsetDays: 7, email: "isso-nao-e-email" })).rejects.toThrow(/email/);
+  });
+
+  it("atualiza e limpa o e-mail; a listagem traz o e-mail", async () => {
+    const c = await createClient(t.db, { name: "X", periodStartDay: 1, dueOffsetDays: 7, email: "a@b.com" });
+    expect((await listClients(t.db))[0].email).toBe("a@b.com");
+    const up = await updateClient(t.db, c.id, { name: "X", periodStartDay: 1, dueOffsetDays: 7, email: "" });
+    expect(up.email).toBeNull();
+  });
+});
+
 describe("tipo de cliente (pré/pós) e saldo mínimo", () => {
   it("o padrão é pré-pago e sem saldo mínimo", async () => {
     const c = await createClient(t.db, { name: "X", periodStartDay: 1, dueOffsetDays: 7 });

@@ -12,7 +12,7 @@ export type ReportSettings = {
 export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
   headerTitle: "LigueSemParar",
   headerText: "(11) 4118-3088 · suporte@liguesemparar.com.br\nliguesemparar.com.br",
-  footerText: "Dúvidas sobre o seu extrato? Fale com o suporte: suporte@liguesemparar.com.br · (11) 4118-3088",
+  footerText: "Dúvidas sobre a sua conta? Fale com o suporte: suporte@liguesemparar.com.br · (11) 4118-3088",
   showLogo: true,
 };
 

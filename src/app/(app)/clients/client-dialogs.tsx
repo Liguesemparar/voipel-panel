@@ -24,6 +24,7 @@ type ClientLite = {
   active: boolean;
   billingType: "prepaid" | "postpaid";
   minBalance: string | null;
+  email: string | null;
 };
 
 const TYPE_OPTIONS = [
@@ -62,6 +63,9 @@ function Fields({ defaults, withActive }: { defaults?: ClientLite; withActive?: 
     <>
       <FormField label="Nome do cliente" htmlFor="client-name">
         <Input id="client-name" name="name" required defaultValue={defaults?.name} className="h-9" autoComplete="off" />
+      </FormField>
+      <FormField label="E-mail para envio da conta" htmlFor="client-email" hint="Para onde a conta mensal será enviada (envio automático na próxima etapa). Opcional por enquanto.">
+        <Input id="client-email" name="email" type="email" defaultValue={defaults?.email ?? ""} className="h-9" autoComplete="off" placeholder="financeiro@empresa.com.br" />
       </FormField>
       <div className="grid grid-cols-2 gap-4">
         <FormField label="Tipo de cliente" htmlFor="billingType" hint="Pós-pago: uso ilimitado, acerto no fim do mês.">

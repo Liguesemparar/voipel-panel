@@ -1,6 +1,7 @@
 import {
   bigint,
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -8,6 +9,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -31,6 +33,8 @@ export const clients = pgTable("clients", {
   periodStartDay: integer("period_start_day").notNull().default(1),
   dueOffsetDays: integer("due_offset_days").notNull().default(7),
   notes: text("notes"),
+  /** E-mail para onde a conta mensal será enviada (próxima etapa). Opcional. */
+  email: text("email"),
   /** "prepaid" | "postpaid". Pós-pago = uso ilimitado com acerto no fim do mês (créditos são só saldo operacional). */
   billingType: text("billing_type").notNull().default("prepaid"),
   /** Saldo mínimo (R$) por local; abaixo disso o dashboard alerta. Opcional. */
@@ -89,17 +93,31 @@ export const syncRuns = pgTable("sync_runs", {
   errors: jsonb("errors").notNull().default([]),
 });
 
-export const reports = pgTable("reports", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  clientId: uuid("client_id")
-    .notNull()
-    .references(() => clients.id, { onDelete: "cascade" }),
-  periodStart: tstz("period_start").notNull(),
-  periodEnd: tstz("period_end").notNull(),
-  totals: jsonb("totals").notNull(),
-  createdBy: text("created_by"),
-  createdAt: tstz("created_at").defaultNow().notNull(),
-});
+/** Conta de telefonia mensal (PDF arquivado) de um cliente para um período fechado. Versões: regerar cria `revision + 1`. */
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "cascade" }),
+    periodStart: tstz("period_start").notNull(),
+    /** Exclusivo (00:00 BRT do dia seguinte ao último dia). */
+    periodEnd: tstz("period_end").notNull(),
+    /** Vencimento, 'YYYY-MM-DD' (data em Brasília). */
+    dueDate: date("due_date", { mode: "string" }).notNull(),
+    revision: integer("revision").notNull().default(1),
+    /** 'cron' (automática) | 'manual'. */
+    trigger: text("trigger").notNull(),
+    /** Totais no momento da geração (snapshot): calls, adjustments, total, credits. */
+    totals: jsonb("totals").notNull(),
+    storageKey: text("storage_key").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    generatedBy: text("generated_by"),
+    generatedAt: tstz("generated_at").defaultNow().notNull(),
+  },
+  (t) => [unique("invoices_client_period_revision").on(t.clientId, t.periodStart, t.revision), index("invoices_generated_idx").on(t.generatedAt)],
+);
 
 /* ---- Autenticação (Better Auth): nomes de export `user/session/account/verification` são exigidos pelo adapter ---- */
 

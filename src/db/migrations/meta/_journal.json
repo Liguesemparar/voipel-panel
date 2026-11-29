@@ -36,6 +36,27 @@
       "when": 1795908519806,
       "tag": "0004_numerous_sue_storm",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795910390427,
+      "tag": "0005_third_secret_warriors",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795910527735,
+      "tag": "0006_eminent_echo",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795910712894,
+      "tag": "0007_sour_anita_blake",
+      "breakpoints": true
     }
   ]
 }

@@ -160,7 +160,7 @@ function FullHeader({ branding }: { branding: ReportBranding }) {
   );
 }
 
-/** Cabeçalho compacto (páginas seguintes): logotipo pequeno e identificação do extrato. */
+/** Cabeçalho compacto (páginas seguintes): logotipo pequeno e identificação da conta. */
 function CompactHeader({ branding, label }: { branding: ReportBranding; label: string }) {
   return (
     <View style={s.compactRow}>
@@ -224,11 +224,11 @@ export function ReportDocument({ data }: { data: ReportData }) {
   const showBalance = data.locations.some((l) => l.balance !== null); // pós-pago não mostra saldo
 
   return (
-    <Document title={`Extrato ${data.client.name}`} author="Voipel">
+    <Document title={`Conta de telefonia — ${data.client.name}`} author="Voipel">
       <Page size="A4" style={[s.page, { paddingBottom: padBottom(data.branding) }]}>
         <FullHeader branding={data.branding} />
         <Text style={s.h1}>{data.client.name}</Text>
-        <Text style={s.muted}>Extrato de utilização — período de {first} a {lastDay}</Text>
+        <Text style={s.muted}>Conta de telefonia — período de {first} a {lastDay}</Text>
         <Text style={s.muted}>Vencimento: {due} · Gerado em {formatSaoPaulo(data.generatedAt)}</Text>
 
         <Text style={s.h2}>Resumo{multi ? " por local" : ""}</Text>

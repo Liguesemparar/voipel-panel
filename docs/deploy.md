@@ -55,8 +55,8 @@ Só os customers **vinculados a um local** são sincronizados. Ao vincular um lo
 
 1. Entre no painel → **Clientes → Novo cliente** (dia inicial do período e dias até o vencimento).
 2. No cliente, **Atualizar lista do PortaOne** e vincule cada customer a um local.
-3. **Relatórios** → cliente + período → prévia → **Baixar PDF** (os dados do período são atualizados no PortaOne antes de gerar; se o PortaOne estiver fora do ar, nenhum PDF é gerado).
-4. REDE MODELO: lance o ajuste dos DIDs como *Credit Adjustment* no PortaOne **antes** de gerar o relatório — o painel só mostra valores que existem no PortaOne.
+3. **Contas**: as contas dos períodos que fecham são geradas pelo cron (seção 9). Para gerar uma conta antes, ou de um período antigo, use **Gerar conta** na aba Contas do cliente (os dados do período são atualizados no PortaOne antes de gerar; se o PortaOne estiver fora do ar, nenhuma conta é gerada).
+4. REDE MODELO: lance o ajuste dos DIDs como *Credit Adjustment* no PortaOne **antes** do fechamento do período — o painel só mostra valores que existem no PortaOne. Se lançar depois que a conta já foi gerada, use **Regerar** (nasce a versão 2; a 1 fica guardada).
 
 ## 6. Conferência
 
@@ -66,9 +66,9 @@ npm run verify:live # sincroniza do PortaOne real para um banco descartável e c
 npm run build
 ```
 
-## 7. Cabeçalho, rodapé e logotipo dos relatórios
+## 7. Cabeçalho, rodapé e logotipo das contas
 
-Em **Configurações** (qualquer usuário logado) define-se o que sai no PDF: título e linhas do cabeçalho (até 5 linhas), rodapé (até 3 linhas) e se o logotipo aparece. Os padrões vêm do site público da LigueSemParar (telefone, e-mail de suporte e site). O botão **Pré-visualizar PDF** gera um extrato de exemplo com os valores do formulário, sem salvar.
+Em **Configurações** (qualquer usuário logado) define-se o que sai no PDF: título e linhas do cabeçalho (até 5 linhas), rodapé (até 3 linhas) e se o logotipo aparece. Os padrões vêm do site público da LigueSemParar (telefone, e-mail de suporte e site). O botão **Pré-visualizar PDF** gera uma conta de exemplo com os valores do formulário, sem salvar.
 
 O logotipo é o da LigueSemParar (`public/brand/liguesemparar-logo.svg`; para o PDF foi convertido em PNG transparente e embutido em `src/features/reports/pdf/logo.ts`). Para trocar a marca, substitua o SVG, gere o PNG novamente e atualize esse módulo. A migration `0003` cria a tabela `report_settings`.
 
@@ -76,9 +76,28 @@ O logotipo é o da LigueSemParar (`public/brand/liguesemparar-logo.svg`; para o 
 
 Cada cliente tem um **tipo**: pré-pago (padrão) ou pós-pago. Pós-pago é o cliente de uso ilimitado com acerto no fim do mês (hoje FUNDEX e Rede Modelo; a migration `0004` os marca como pós-pagos pelo nome). Para pós-pagos:
 
-- o relatório em PDF **não** tem a seção "Pagamentos / créditos manuais" nem coluna de saldo (as recargas são só saldo operacional);
+- a conta em PDF **não** tem a seção "Pagamentos / créditos manuais" nem coluna de saldo (as recargas são só saldo operacional);
 - a listagem de XDRs não mostra créditos.
 
-Em pré-pagos o relatório mostra os créditos e o saldo disponível.
+Em pré-pagos a conta mostra os créditos e o saldo disponível.
 
 O **saldo mínimo por local** (opcional, no cadastro do cliente) alimenta o alerta da home: o dashboard soma o saldo disponível dos locais (`−balance` do customer no PortaOne) e avisa quando o MENOR saldo entre os locais fica abaixo do mínimo, porque o serviço é suspenso por customer. Os saldos são atualizados a cada sincronização horária; o botão **Atualizar saldos** consulta o PortaOne na hora.
+
+## 9. Contas mensais: geração automática e armazenamento
+
+A conta de telefonia é um **PDF mensal por cliente**, gerado pelo mesmo cron horário da sincronização (`/api/cron/sync`): primeiro atualiza os dados e, em seguida, gera as contas devidas.
+
+- **Quando:** 6 h (horário de Brasília) depois que o período do cliente fecha, por exemplo, período 26→25: gerada em 26 às 06:00. Só olha períodos que fecharam há no máximo 10 dias (no primeiro uso não inunda de contas antigas; essas se geram manualmente na aba Contas do cliente). Clientes inativos ou sem locais ficam de fora.
+- **Idempotente:** rodar de hora em hora não duplica. Se o PortaOne estiver fora do ar, a conta não é gerada e o cron tenta de novo na hora seguinte (o erro aparece em **Sincronização**, como "geração de contas").
+- **Documento fixo:** a conta guarda o PDF e os totais da época. "Regerar" cria a **versão 2** (a 1 continua guardada). O vencimento é o fim do período + os dias do cadastro do cliente.
+- **Onde ficam os PDFs:** em desenvolvimento, na pasta `.storage/invoices/` (ou `INVOICE_STORAGE_DIR`). Na Vercel, no **Vercel Blob em modo privado** (não existe URL pública; o download passa por `/api/invoices/<id>/pdf`, com sessão).
+
+### Configurar o Vercel Blob (uma vez)
+
+1. Crie o store privado e conecte ao projeto: `vercel blob create-store contas --access private` (ou **Storage → Create → Blob (Private)** no painel e **Connect Project**).
+2. Isso injeta `BLOB_STORE_ID` (credencial OIDC) ou `BLOB_READ_WRITE_TOKEN`. Sem uma delas, a Vercel não gera contas (falha com mensagem clara, em vez de gravar no disco efêmero da função).
+3. Faça um deploy e use **Gerar conta** em um cliente: o PDF aparece na aba Contas e o download funciona.
+
+### E-mail do cliente
+
+Cada cliente tem um campo de **e-mail** (Editar cliente). Ele ainda não é usado: o envio automático das contas é a próxima etapa.

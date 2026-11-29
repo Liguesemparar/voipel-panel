@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const hoisted = vi.hoisted(() => ({
   background: [] as Promise<unknown>[],
   runSync: vi.fn(),
+  runBilling: vi.fn(),
+  order: [] as string[],
 }));
 
 vi.mock("@/lib/background", () => ({
@@ -12,6 +14,8 @@ vi.mock("@/lib/background", () => ({
 }));
 vi.mock("@/features/sync/deps", () => ({ buildSyncDeps: () => ({}) }));
 vi.mock("@/features/sync/run-sync", () => ({ runSync: hoisted.runSync }));
+vi.mock("@/features/invoices/billing", () => ({ runBilling: hoisted.runBilling }));
+vi.mock("@/features/invoices/storage", () => ({ getInvoiceStorage: () => "STORAGE" }));
 
 import { GET, POST } from "@/app/api/cron/sync/route";
 
@@ -21,6 +25,8 @@ const req = (auth?: string, method = "POST") =>
 beforeEach(() => {
   hoisted.background.length = 0;
   hoisted.runSync.mockReset();
+  hoisted.runBilling.mockReset();
+  hoisted.order.length = 0;
   process.env.CRON_SECRET = "segredo-do-cron";
 });
 
@@ -40,7 +46,7 @@ describe("/api/cron/sync", () => {
     hoisted.runSync.mockReturnValue(new Promise<void>((r) => (finish = r)));
     const res = await POST(req("Bearer segredo-do-cron"));
     expect(res.status).toBe(202);
-    expect(hoisted.runSync).toHaveBeenCalledWith(expect.anything(), { kind: "hourly", budgetMs: 240_000 });
+    expect(hoisted.runSync).toHaveBeenCalledWith(expect.anything(), { kind: "hourly", budgetMs: 120_000 });
     let done = false;
     hoisted.background[0].then(() => (done = true));
     await new Promise((r) => setTimeout(r, 20));
@@ -53,5 +59,28 @@ describe("/api/cron/sync", () => {
   it("GET também é aceito", async () => {
     hoisted.runSync.mockResolvedValue({});
     expect((await GET(req("Bearer segredo-do-cron", "GET"))).status).toBe(202);
+  });
+
+  it("depois da sincronização, gera as contas devidas (com o armazenamento e um orçamento de tempo próprio)", async () => {
+    hoisted.runSync.mockImplementation(async () => {
+      hoisted.order.push("sync");
+      return {};
+    });
+    hoisted.runBilling.mockImplementation(async () => {
+      hoisted.order.push("billing");
+      return { generated: 0 };
+    });
+    await POST(req("Bearer segredo-do-cron"));
+    await hoisted.background[0];
+    expect(hoisted.order).toEqual(["sync", "billing"]);
+    expect(hoisted.runBilling).toHaveBeenCalledWith(expect.objectContaining({ storage: "STORAGE" }), { budgetMs: 100_000 });
+  });
+
+  it("falha na sincronização não impede a geração das contas (a conta sincroniza o período por conta própria)", async () => {
+    hoisted.runSync.mockRejectedValue(new Error("PortaOne fora"));
+    hoisted.runBilling.mockResolvedValue({ generated: 0 });
+    await POST(req("Bearer segredo-do-cron"));
+    await hoisted.background[0];
+    expect(hoisted.runBilling).toHaveBeenCalledTimes(1);
   });
 });

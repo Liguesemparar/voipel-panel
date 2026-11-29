@@ -173,4 +173,12 @@ describe("runSync", () => {
     await runSync(deps, { kind: "backfill", window: win, onlyMissingHistory: true });
     expect(seen).toEqual([1]); // só na primeira vez: a cobertura passou a incluir o início da janela
   });
+
+  it("não marca como interrompida uma execução de CONTAS em andamento (o job de contas usa a sincronização por dentro)", async () => {
+    const all = await seed([1]);
+    await t.db.insert(syncRuns).values({ kind: "invoices", status: "running", startedAt: new Date("2026-11-28T14:59:00Z") });
+    await runSync({ db: t.db, po: po(async () => [], all), now: () => NOW }, { kind: "hourly" });
+    const billing = (await t.db.select().from(syncRuns)).find((r) => r.kind === "invoices")!;
+    expect(billing.status).toBe("running");
+  });
 });

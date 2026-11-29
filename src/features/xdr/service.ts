@@ -7,7 +7,7 @@ import { sumMoney } from "@/lib/money";
 import type { Period } from "@/lib/time";
 
 export const ALL_KINDS: XdrKind[] = ["call_out", "call_in", "call_internal", "adjustment", "credit"];
-/** O que o usuário vê por padrão: tudo que aparece no extrato (sem as pernas internas, que são técnicas). */
+/** O que o usuário vê por padrão: tudo que aparece na conta (sem as pernas internas, que são técnicas). */
 export const DEFAULT_KINDS: XdrKind[] = ["call_out", "call_in", "adjustment", "credit"];
 
 export type XdrFilters = {

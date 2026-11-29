@@ -19,7 +19,11 @@ export class NotFoundError extends Error {
   }
 }
 
-const toRow = (d: ReturnType<typeof clientInput.parse>) => ({ ...d, minBalance: d.minBalance == null ? null : d.minBalance.toFixed(2) });
+const toRow = (d: ReturnType<typeof clientInput.parse>) => ({
+  ...d,
+  email: d.email ?? null,
+  minBalance: d.minBalance == null ? null : d.minBalance.toFixed(2),
+});
 
 export async function createClient(db: Db, input: ClientInput) {
   const data = clientInput.parse(input);
@@ -100,6 +104,7 @@ export async function listClients(db: Db) {
       dueOffsetDays: clients.dueOffsetDays,
       billingType: clients.billingType,
       minBalance: clients.minBalance,
+      email: clients.email,
       active: clients.active,
       locationCount: sql<number>`count(${accessLocations.id})::int`,
     })

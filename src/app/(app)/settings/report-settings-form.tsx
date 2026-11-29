@@ -27,8 +27,8 @@ export function ReportSettingsForm({ initial, defaults }: { initial: ReportSetti
     <form action={action} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
       <Card>
         <CardHeader>
-          <CardTitle>Cabeçalho e rodapé dos relatórios</CardTitle>
-          <CardDescription>Valem para todos os extratos em PDF, de todos os clientes.</CardDescription>
+          <CardTitle>Cabeçalho e rodapé das contas</CardTitle>
+          <CardDescription>Valem para todas as contas em PDF, de todos os clientes.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5">
           <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">

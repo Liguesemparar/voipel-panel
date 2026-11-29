@@ -35,7 +35,7 @@ export default function LoginPage() {
       <div className="w-full max-w-sm space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
           <Brand />
-          <p className="text-sm text-muted-foreground">Gestão de contas VoIP e extratos mensais</p>
+          <p className="text-sm text-muted-foreground">Gestão de contas VoIP e contas mensais</p>
         </div>
         <Card className="shadow-sm">
           <CardContent>

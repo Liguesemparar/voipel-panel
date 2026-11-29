@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, ne, or } from "drizzle-orm";
 import { accessLocations, syncRuns } from "@/db/schema";
 import { syncCustomerXdrs, syncPoCustomers, type SyncDeps } from "./customer-sync";
 
@@ -42,7 +42,7 @@ export async function runSync(deps: SyncDeps, opts: RunSyncOptions): Promise<Run
         finishedAt: now(),
         errors: [{ iCustomer: 0, message: "execução interrompida (a função foi encerrada antes de terminar)" }],
       })
-      .where(eq(syncRuns.status, "running"));
+      .where(and(eq(syncRuns.status, "running"), ne(syncRuns.kind, "invoices"))); // contas têm o próprio controle
 
     const [run] = await db.insert(syncRuns).values({ kind: opts.kind }).returning();
     const errors: RunSyncResult["errors"] = [];

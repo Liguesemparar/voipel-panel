@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, FileText, MapPin, Search } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
-import { PageHeader } from "@/components/page-header";
 import { SelectField } from "@/components/select-field";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -11,16 +10,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/db/client";
-import { BILLING_LABEL } from "@/features/clients/billing";
 import { getClientWithLocations } from "@/features/clients/service";
-import { selectablePeriods } from "@/features/reports/generate";
+import { recentPeriods } from "@/features/invoices/periods";
 import { DEFAULT_KINDS, listXdrs } from "@/features/xdr/service";
 import { requireUser } from "@/lib/auth-server";
 import { formatBRL } from "@/lib/money";
 import type { XdrKind } from "@/lib/portaone/classify";
 import { formatDuration, formatSaoPaulo, periodStartingIn } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { EditClientDialog } from "../client-dialogs";
+import { ClientHeader } from "../client-header";
+import { ClientTabs } from "../client-tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +51,7 @@ export default async function ClientXdrPage({ params, searchParams }: { params: 
   const client = await getClientWithLocations(db, id);
   if (!client) notFound();
 
-  const periods = selectablePeriods(new Date(), client.periodStartDay, 6);
+  const periods = recentPeriods(new Date(), client.periodStartDay, 6);
   const key = (p: { year: number; month: number }) => `${p.year}-${String(p.month).padStart(2, "0")}`;
   const chosen = periods.find((p) => key(p) === sp.period) ?? periods[0];
   const postpaid = client.billingType === "postpaid";
@@ -86,21 +85,8 @@ export default async function ClientXdrPage({ params, searchParams }: { params: 
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={client.name}
-        description={`${BILLING_LABEL[client.billingType]} · período a partir do dia ${client.periodStartDay} · vencimento ${client.dueOffsetDays} dias após o fim · ${client.locations.length} ${client.locations.length === 1 ? "local" : "locais"}`}
-        actions={
-          <>
-            <Link href={`/clients/${client.id}/locations`} className={buttonVariants({ variant: "outline", size: "lg" })}>
-              <MapPin /> Locais
-            </Link>
-            <EditClientDialog client={client} />
-            <Link href={`/reports?client=${client.id}`} className={buttonVariants({ size: "lg" })}>
-              <FileText /> Gerar relatório
-            </Link>
-          </>
-        }
-      />
+      <ClientHeader client={client} locationCount={client.locations.length} />
+      <ClientTabs clientId={client.id} active="xdr" />
 
       {client.locations.length === 0 ? (
         <Card>

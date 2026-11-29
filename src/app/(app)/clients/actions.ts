@@ -38,10 +38,11 @@ export async function createClientAction(_prev: ActionState, form: FormData): Pr
       notes: String(form.get("notes") ?? "") || undefined,
       billingType: billingType(form.get("billingType")),
       minBalance: minBalance(form.get("minBalance")),
+      email: String(form.get("email") ?? ""),
     });
     id = c.id;
   } catch {
-    return { error: "Dados inválidos: confira o nome, o dia inicial (1–28) e o vencimento (0–30 dias)." };
+    return { error: "Dados inválidos: confira o nome, o e-mail, o dia inicial (1–28) e o vencimento (0–30 dias)." };
   }
   revalidatePath("/clients");
   redirect(`/clients/${id}/locations`);
@@ -57,6 +58,7 @@ export async function updateClientAction(id: string, _prev: ActionState, form: F
       notes: String(form.get("notes") ?? "") || undefined,
       billingType: billingType(form.get("billingType")),
       minBalance: minBalance(form.get("minBalance")),
+      email: String(form.get("email") ?? ""),
       active: form.has("active") && form.get("active") !== "false",
     });
   } catch {

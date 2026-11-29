@@ -11,7 +11,7 @@ export default async function SettingsPage() {
   const current = await getReportSettings(getDb());
   return (
     <>
-      <PageHeader title="Configurações" description="Aparência dos relatórios em PDF enviados aos clientes." />
+      <PageHeader title="Configurações" description="Aparência das contas em PDF enviadas aos clientes." />
       <ReportSettingsForm initial={current} defaults={DEFAULT_REPORT_SETTINGS} />
     </>
   );

@@ -12,9 +12,11 @@ import { PDFParse } from "pdf-parse";
 import { closeDb, getDb, type Db } from "../src/db/client";
 import { accessLocations, clients } from "../src/db/schema";
 import { getEnv } from "../src/env";
-import { generateReport } from "../src/features/reports/generate";
+import { buildInvoiceDocument, generateInvoice } from "../src/features/invoices/service";
+import type { InvoiceStorage } from "../src/features/invoices/storage";
 import { syncPoCustomers } from "../src/features/sync/customer-sync";
 import { createPortaOneClient } from "../src/lib/portaone/client";
+import { periodStartingIn } from "../src/lib/time";
 import type { ReportData } from "../src/features/reports/types";
 
 type Loc = { iCustomer: number; name: string; calls?: string };
@@ -55,7 +57,7 @@ async function freshVerifyDb(): Promise<Db> {
 }
 
 async function reset(db: Db) {
-  await db.execute(sql`truncate access_locations, clients, xdrs, sync_state, sync_runs, reports restart identity cascade`);
+  await db.execute(sql`truncate access_locations, clients, xdrs, sync_state, sync_runs, invoices restart identity cascade`);
 }
 
 async function main() {
@@ -71,8 +73,18 @@ async function main() {
     await db.insert(accessLocations).values(c.locs.map((l, i) => ({ clientId: client.id, name: l.name, iCustomer: l.iCustomer, sortOrder: i })));
 
     const started = Date.now();
-    const { data, pdf } = await generateReport({ db, po }, { clientId: client.id, year: c.year, month: c.month, userId: "verify-live" });
+    const files = new Map<string, Buffer>();
+    const storage: InvoiceStorage = { put: async (k, d) => void files.set(k, d), get: async (k) => files.get(k) ?? null };
+    const period = periodStartingIn(c.year, c.month, c.startDay);
+    // Dados e PDF montados exatamente como a conta (sincroniza o período inteiro no PortaOne de verdade).
+    const { data, pdf } = await buildInvoiceDocument({ db, po, storage }, client, period, c.locs.map((l) => l.iCustomer));
     const problems = compare(c, data);
+    if (c.expect.pdfContains) {
+      // Caminho completo: gera, arquiva e registra a conta; o arquivo guardado tem que ser o PDF e o snapshot, os totais.
+      const inv = await generateInvoice({ db, po, storage }, { clientId: client.id, year: c.year, month: c.month, trigger: "manual", userId: "verify-live" });
+      if (!files.has(inv.storageKey)) problems.push("conta gerada, mas o PDF não foi arquivado");
+      if (money((inv.totals as { total: string }).total) !== c.expect.total) problems.push(`snapshot da conta: total ${(inv.totals as { total: string }).total}`);
+    }
     if (c.expect.pdfContains) {
       const parser = new PDFParse({ data: new Uint8Array(pdf) });
       const text = (await parser.getText()).text;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText, MapPin, RefreshCw, Search, Unlink } from "lucide-react";
+import { ArrowLeft, Receipt, MapPin, RefreshCw, Search, Unlink } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -42,14 +42,14 @@ export default async function ClientPage({
     <div className="space-y-6">
       <PageHeader
         title={`Locais de acesso — ${client.name}`}
-        description="Vincule cada customer do PortaOne a um local. Todos os locais entram juntos no mesmo extrato."
+        description="Vincule cada customer do PortaOne a um local. Todos os locais entram juntos na mesma conta."
         actions={
           <>
             <Link href={`/clients/${client.id}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
               <ArrowLeft /> Ver XDRs
             </Link>
-            <Link href={`/reports?client=${client.id}`} className={buttonVariants({ size: "lg" })}>
-              <FileText /> Gerar relatório
+            <Link href={`/clients/${client.id}/invoices`} className={buttonVariants({ size: "lg" })}>
+              <Receipt /> Contas
             </Link>
           </>
         }
@@ -58,7 +58,7 @@ export default async function ClientPage({
       <Card className="gap-0 py-0">
         <CardHeader className="border-b py-4">
           <CardTitle>Locais de acesso <Badge variant="secondary" className="ml-1.5 tabular-nums">{client.locations.length}</Badge></CardTitle>
-          <CardDescription>Todos os locais entram juntos no mesmo extrato.</CardDescription>
+          <CardDescription>Todos os locais entram juntos na mesma conta.</CardDescription>
         </CardHeader>
         <CardContent className="px-0">
           {client.locations.length === 0 ? (
