@@ -79,3 +79,8 @@ export async function clientBalances(db: Db): Promise<ClientBalance[]> {
     return risk(a) - risk(b) || b.belowCount - a.belowCount || num(a.lowest?.available ?? null) - num(b.lowest?.available ?? null) || a.name.localeCompare(b.name);
   });
 }
+
+/** Clientes com algum local abaixo do saldo mínimo (os que pedem ação), na ordem recebida (os mais críticos primeiro). */
+export function lowBalanceClients(rows: ClientBalance[]): ClientBalance[] {
+  return rows.filter((r) => r.status === "low");
+}

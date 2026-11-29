@@ -11,6 +11,7 @@ export async function refreshBalancesAction(): Promise<{ ok: true; count: number
   try {
     const count = await syncPoCustomers(buildSyncDeps());
     revalidatePath("/");
+    revalidatePath("/balances");
     return { ok: true, count };
   } catch {
     return { ok: false, error: "Não foi possível consultar o PortaOne agora. Tente novamente em instantes." };

@@ -1,14 +1,12 @@
 import { AlertTriangle, ChevronRight, Wallet } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getDb } from "@/db/client";
+import { Card, CardContent } from "@/components/ui/card";
 import { BILLING_LABEL } from "@/features/clients/billing";
-import { clientBalances, type ClientBalance } from "@/features/dashboard/balances";
+import { lowBalanceClients, type ClientBalance } from "@/features/dashboard/balances";
 import { formatBRL } from "@/lib/money";
 import { formatSaoPaulo } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { RefreshBalancesButton } from "./refresh-balances-button";
 
 const STATUS = {
   low: { label: "Abaixo do mínimo", className: "bg-destructive/10 text-destructive" },
@@ -16,25 +14,14 @@ const STATUS = {
   unset: { label: "Sem mínimo definido", className: "bg-muted text-muted-foreground" },
 } as const;
 
-export async function BalanceWidget() {
-  const rows = await clientBalances(getDb());
-  const lowClients = rows.filter((r) => r.status === "low");
+/** Tela Saldos: o saldo disponível de TODOS os clientes (os abaixo do mínimo primeiro), com o detalhe por local. */
+export function BalancesList({ rows }: { rows: ClientBalance[] }) {
+  const lowClients = lowBalanceClients(rows);
   const oldest = rows.length ? new Date(Math.min(...rows.map((r) => (r.updatedAt ?? new Date()).getTime()))) : null;
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Saldo disponível por cliente</CardTitle>
-        <CardDescription>
-          Saldo no PortaOne, somando os locais de cada cliente (pré e pós-pago). O serviço é suspenso por local, então o alerta compara o saldo mínimo
-          com o MENOR saldo entre os locais.
-          {oldest && <> Atualizado em {formatSaoPaulo(oldest).slice(0, 16)}.</>}
-        </CardDescription>
-        <div className="col-start-2 row-span-2 row-start-1 self-start justify-self-end">
-          <RefreshBalancesButton />
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="flex flex-col gap-4">
         {lowClients.length > 0 && (
           <p role="alert" className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -53,6 +40,7 @@ export async function BalanceWidget() {
             ))}
           </div>
         )}
+        {oldest && <p className="text-xs text-muted-foreground">Atualizado em {formatSaoPaulo(oldest).slice(0, 16)} (horário de Brasília).</p>}
       </CardContent>
     </Card>
   );

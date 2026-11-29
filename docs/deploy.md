@@ -81,7 +81,12 @@ Cada cliente tem um **tipo**: pré-pago (padrão) ou pós-pago. Pós-pago é o c
 
 Em pré-pagos a conta mostra os créditos e o saldo disponível.
 
-O **saldo mínimo por local** (opcional, no cadastro do cliente) alimenta o alerta da home: o dashboard soma o saldo disponível dos locais (`−balance` do customer no PortaOne) e avisa quando o MENOR saldo entre os locais fica abaixo do mínimo, porque o serviço é suspenso por customer. Os saldos são atualizados a cada sincronização horária; o botão **Atualizar saldos** consulta o PortaOne na hora.
+O **saldo mínimo por local** (opcional, no cadastro do cliente) alimenta o alerta de saldo: o painel soma o saldo disponível dos locais (`−balance` do customer no PortaOne) e avisa quando o MENOR saldo entre os locais fica abaixo do mínimo, porque o serviço é suspenso por customer.
+
+- **Início (home):** mostra só o bloco **"Saldo abaixo do mínimo"**, e apenas quando há cliente nessa situação (sem alerta, o bloco não aparece). Cada linha traz o menor saldo, o local, o mínimo e quantos locais estão abaixo, com atalhos para o cliente e para a tela **Saldos**.
+- **Saldos (menu lateral):** a lista completa de todos os clientes, com o saldo total, o menor saldo por local, o status (abaixo / dentro do mínimo / sem mínimo definido) e o detalhe de cada local ao expandir.
+
+Os saldos são atualizados a cada sincronização horária; o botão **Atualizar saldos** (na home, dentro do alerta, e na tela Saldos) consulta o PortaOne na hora.
 
 ## 9. Contas mensais: geração automática e armazenamento
 
@@ -119,3 +124,23 @@ Variáveis de ambiente:
 **Primeiro envio real:** defina `EMAIL_FROM` (domínio verificado) e, para testar sem risco, `EMAIL_REDIRECT_TO` com o seu e-mail; revise uma conta e envie. Quando estiver satisfeito, remova `EMAIL_REDIRECT_TO`.
 
 Todo envio fica registrado (tabela `email_messages`: destinatários, assunto, anexos, status, id do Resend e quem enviou). O motor de e-mail (`src/features/email`) é genérico: para outro tipo de e-mail, crie um template em `src/features/email/templates/` e chame `sendEmail(...)`.
+
+## 11. Franquia de minutos das linhas DC (widget da home)
+
+A home mostra, para um conjunto fixo de linhas de **outro portal PortaBilling** (o portal "DC", realm *Customer*, porta `8444`), uma barra de progresso com os **minutos de voz usados da franquia** de cada linha. Esse portal é usado **só para esse indicador**: nenhum xDR/ligação é lido e nada é gravado no banco.
+
+| Variável | Para quê |
+|---|---|
+| `PORTAONE_DC_BASE_URL` | URL do portal DC, com a porta, ex.: `https://portal-dc.exemplo.com:8444` |
+| `PORTAONE_DC_LOGIN` | login do cliente no portal DC |
+| `PORTAONE_DC_PASSWORD` | senha desse login (o portal DC autentica por senha) |
+| `PORTAONE_DC_ACCOUNTS` | ids das linhas, separados por vírgula, ex.: `linha-a-sip,linha-b-sip,linha-c-sip` |
+
+Todas são opcionais: sem elas, o widget só avisa o que falta configurar (o resto do painel não é afetado). Na Vercel, cadastre as quatro em **Settings → Environment Variables** e faça um redeploy.
+
+Como funciona:
+
+- Cada linha vira uma coluna com **usado de limite**, % usado, minutos restantes e quando a franquia renova. A barra muda de cor: normal até 80%, **âmbar** a partir de 80% (atenção), **vermelha** a partir de 95% (crítico) e quando esgota (100%).
+- A leitura usa `Account/get_full_vd_counter_info` e é guardada em memória por **1 minuto**; várias pessoas na home no mesmo minuto geram uma única consulta ao portal.
+- Se uma atualização falhar, o widget mostra a **última leitura boa**, marcada como defasada. Se o portal **recusar o login**, as novas tentativas são pausadas por 10 minutos, porque o PortaBilling bloqueia a conta após várias senhas erradas.
+- A home não espera esse portal: o widget carrega em segundo plano (com um esqueleto no lugar) e tem um limite de 8 s.

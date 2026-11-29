@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type ComponentProps } from "react";
 import { AlertTriangle, EyeOff, Loader2, Mail, Send } from "lucide-react";
 import { toast } from "sonner";
 import { FormDialog, useFormDialog } from "@/components/form-dialog";
@@ -16,6 +16,8 @@ export type ReviewInvoiceProps = {
   clientName: string;
   periodLabel: string;
   status: Status;
+  /** Variante do botão que abre o diálogo; por padrão destaca "Revisar" (pendente) e deixa os demais discretos. */
+  triggerVariant?: ComponentProps<typeof Button>["variant"];
 };
 
 const LABEL: Record<Status, string> = { pending: "Revisar", sending: "Enviando…", ignored: "Enviar…", sent: "Reenviar…" };
@@ -28,7 +30,7 @@ export function ReviewInvoiceDialog(p: ReviewInvoiceProps) {
       title={`Revisar conta — ${p.clientName}`}
       description={`Período ${p.periodLabel}. Confira o PDF e o e-mail; nada é enviado até você clicar em “Enviar”.`}
       trigger={
-        <Button size="sm" variant={p.status === "pending" ? "default" : "outline"} disabled={p.status === "sending"}>
+        <Button size="sm" variant={p.triggerVariant ?? (p.status === "pending" ? "default" : "outline")} disabled={p.status === "sending"}>
           <Mail /> {LABEL[p.status]}
         </Button>
       }

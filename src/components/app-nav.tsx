@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, Receipt, LogOut, RefreshCw, Settings, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, Receipt, LogOut, RefreshCw, Settings, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
 const ITEMS: { href: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
   { href: "/", label: "Início", icon: LayoutDashboard },
   { href: "/clients", label: "Clientes", icon: Users },
+  { href: "/balances", label: "Saldos", icon: Wallet },
   { href: "/invoices", label: "Contas", icon: Receipt },
   { href: "/sync", label: "Sincronização", icon: RefreshCw },
   { href: "/settings", label: "Configurações", icon: Settings },
