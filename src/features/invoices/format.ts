@@ -8,3 +8,9 @@ export function invoicePeriodLabel(start: Date, end: Date): string {
 }
 
 export const dueLabel = (iso: string) => iso.split("-").reverse().join("/");
+
+/** Nome do PDF da conta ("Conta - Cliente - AAAA-MM.pdf"; versões depois da 1ª levam "(vN)"). Mês = mês em que o período começa. */
+export function invoiceFilename(clientName: string, periodStart: Date, revision: number): string {
+  const month = DateTime.fromJSDate(periodStart, { zone: ZONE }).toFormat("yyyy-MM");
+  return `Conta - ${clientName} - ${month}${revision > 1 ? ` (v${revision})` : ""}.pdf`;
+}

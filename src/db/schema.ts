@@ -93,6 +93,35 @@ export const syncRuns = pgTable("sync_runs", {
   errors: jsonb("errors").notNull().default([]),
 });
 
+/** Registro (auditoria) de cada e-mail enviado pelo motor de e-mail — qualquer finalidade, não só contas. */
+export const emailMessages = pgTable(
+  "email_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Identifica o tipo de mensagem (ex.: 'invoice'). */
+    template: text("template").notNull(),
+    /** Destinatários pedidos (antes de qualquer redirecionamento de teste). */
+    toAddresses: jsonb("to_addresses").notNull(),
+    /** Destinatários reais usados no envio. */
+    actualTo: jsonb("actual_to").notNull(),
+    redirected: boolean("redirected").notNull().default(false),
+    subject: text("subject").notNull(),
+    bodyText: text("body_text").notNull(),
+    attachmentNames: jsonb("attachment_names").notNull().default([]),
+    /** 'sending' | 'sent' | 'failed' */
+    status: text("status").notNull().default("sending"),
+    providerId: text("provider_id"),
+    error: text("error"),
+    /** Referência genérica à entidade de origem (ex.: relatedType='invoice', relatedId=<id>). */
+    relatedType: text("related_type"),
+    relatedId: text("related_id"),
+    createdBy: text("created_by"),
+    createdAt: tstz("created_at").defaultNow().notNull(),
+    sentAt: tstz("sent_at"),
+  },
+  (t) => [index("email_messages_related_idx").on(t.relatedType, t.relatedId)],
+);
+
 /** Conta de telefonia mensal (PDF arquivado) de um cliente para um período fechado. Versões: regerar cria `revision + 1`. */
 export const invoices = pgTable(
   "invoices",
@@ -115,6 +144,17 @@ export const invoices = pgTable(
     sizeBytes: integer("size_bytes").notNull(),
     generatedBy: text("generated_by"),
     generatedAt: tstz("generated_at").defaultNow().notNull(),
+    /**
+     * Envio ao cliente (sempre manual, depois de revisão): 'pending' (aguardando revisão) | 'sending' |
+     * 'sent' | 'ignored' (alguém decidiu não enviar).
+     */
+    sendStatus: text("send_status").notNull().default("pending"),
+    /** Quando um envio foi "reservado" (protege contra clique duplo; reservas antigas expiram). */
+    sendClaimedAt: tstz("send_claimed_at"),
+    reviewedAt: tstz("reviewed_at"),
+    reviewedBy: text("reviewed_by"),
+    sentAt: tstz("sent_at"),
+    emailMessageId: uuid("email_message_id").references(() => emailMessages.id, { onDelete: "set null" }),
   },
   (t) => [unique("invoices_client_period_revision").on(t.clientId, t.periodStart, t.revision), index("invoices_generated_idx").on(t.generatedAt)],
 );

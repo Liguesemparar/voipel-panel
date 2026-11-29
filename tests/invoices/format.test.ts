@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueLabel, invoicePeriodLabel } from "@/features/invoices/format";
+import { dueLabel, invoiceFilename, invoicePeriodLabel } from "@/features/invoices/format";
 
 describe("formatação da conta", () => {
   it("o período usa o último dia (o fim gravado é exclusivo) em horário de Brasília", () => {
@@ -9,5 +9,10 @@ describe("formatação da conta", () => {
 
   it("vencimento AAAA-MM-DD vira DD/MM/AAAA", () => {
     expect(dueLabel("2026-11-07")).toBe("07/11/2026");
+  });
+
+  it("nome do arquivo: mês do início do período (BRT) e versão a partir da 2ª", () => {
+    expect(invoiceFilename("Casa das Chaves", new Date("2026-10-01T03:00:00Z"), 1)).toBe("Conta - Casa das Chaves - 2026-10.pdf");
+    expect(invoiceFilename("REDE MODELO", new Date("2026-10-26T03:00:00Z"), 2)).toBe("Conta - REDE MODELO - 2026-10 (v2).pdf");
   });
 });

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, max } from "drizzle-orm";
+import { and, asc, desc, eq, lt, max } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { accessLocations, clients, invoices } from "@/db/schema";
 import { buildReportData } from "@/features/reports/build-report";
@@ -118,6 +118,13 @@ export async function generateInvoice(deps: InvoiceDeps, input: GenerateInvoiceI
         generatedBy: input.userId ?? null,
       })
       .returning();
+    if (revision > 1) {
+      // Versões anteriores que ainda aguardavam revisão foram substituídas: saem da fila de envio.
+      await db
+        .update(invoices)
+        .set({ sendStatus: "ignored", reviewedAt: now })
+        .where(and(eq(invoices.clientId, client.id), eq(invoices.periodStart, period.startsAt), eq(invoices.sendStatus, "pending"), lt(invoices.revision, revision)));
+    }
     return row;
   } catch (e) {
     if (isUniqueViolation(e)) throw new InvoiceExistsError(); // outra execução gerou a mesma versão no meio tempo

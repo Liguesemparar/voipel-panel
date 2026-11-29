@@ -8,11 +8,12 @@ import { formatBRL } from "@/lib/money";
 import { formatSaoPaulo } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { GenerateInvoiceButton } from "./generate-invoice-button";
+import { ReviewInvoiceDialog } from "./review-invoice-dialog";
 
 type Row = Invoice & { clientName?: string };
 
 /** Tabela de contas. A coluna de cliente só aparece na lista geral; "Regerar" só na versão mais recente de cada período. */
-export function InvoiceTable({ rows, showClient = false }: { rows: Row[]; showClient?: boolean }) {
+export function InvoiceTable({ rows, showClient = false, clientName }: { rows: Row[]; showClient?: boolean; clientName?: string }) {
   const seen = new Set<string>();
   return (
     <Table>
@@ -25,6 +26,7 @@ export function InvoiceTable({ rows, showClient = false }: { rows: Row[]; showCl
           <TableHead>Versão</TableHead>
           <TableHead>Origem</TableHead>
           <TableHead>Gerada em</TableHead>
+          <TableHead>Envio</TableHead>
           <TableHead className="text-right">Ações</TableHead>
         </TableRow>
       </TableHeader>
@@ -48,7 +50,18 @@ export function InvoiceTable({ rows, showClient = false }: { rows: Row[]; showCl
               <TableCell className="text-muted-foreground">{inv.trigger === "cron" ? "Automática" : "Manual"}</TableCell>
               <TableCell className="tabular-nums text-muted-foreground">{formatSaoPaulo(inv.generatedAt).slice(0, 16)}</TableCell>
               <TableCell>
+                <SendBadge status={inv.sendStatus} sentAt={inv.sentAt} />
+              </TableCell>
+              <TableCell>
                 <div className="flex justify-end gap-1">
+                  {latest && (
+                    <ReviewInvoiceDialog
+                      invoiceId={inv.id}
+                      clientName={inv.clientName ?? clientName ?? ""}
+                      periodLabel={invoicePeriodLabel(inv.periodStart, inv.periodEnd)}
+                      status={inv.sendStatus as "pending" | "sending" | "sent" | "ignored"}
+                    />
+                  )}
                   <a href={`/api/invoices/${inv.id}/pdf`} className={buttonVariants({ variant: "outline", size: "sm" })}>
                     <Download /> Baixar
                   </a>
@@ -60,6 +73,23 @@ export function InvoiceTable({ rows, showClient = false }: { rows: Row[]; showCl
         })}
       </TableBody>
     </Table>
+  );
+}
+
+const SEND: Record<string, { label: string; className: string }> = {
+  pending: { label: "Aguardando revisão", className: "bg-amber-100 text-amber-800" },
+  sending: { label: "Enviando…", className: "bg-accent text-accent-foreground" },
+  sent: { label: "Enviada", className: "bg-emerald-100 text-emerald-800" },
+  ignored: { label: "Envio ignorado", className: "bg-muted text-muted-foreground" },
+};
+
+function SendBadge({ status, sentAt }: { status: string; sentAt: Date | null }) {
+  const st = SEND[status] ?? SEND.pending;
+  return (
+    <span className="inline-flex flex-col gap-0.5">
+      <Badge variant="secondary" className={cn("border-0", st.className)}>{st.label}</Badge>
+      {status === "sent" && sentAt && <span className="text-xs tabular-nums text-muted-foreground">{formatSaoPaulo(sentAt).slice(0, 16)}</span>}
+    </span>
   );
 }
 

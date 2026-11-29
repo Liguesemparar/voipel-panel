@@ -41,7 +41,7 @@ export default async function ClientInvoicesPage({ params }: { params: Promise<{
           {rows.length === 0 ? (
             <EmptyState icon={Receipt} title="Nenhuma conta gerada ainda" description="As contas são geradas automaticamente quando o período fecha. Você também pode gerar as dos períodos abaixo." />
           ) : (
-            <InvoiceTable rows={rows} />
+            <InvoiceTable rows={rows} clientName={client.name} />
           )}
         </CardContent>
       </Card>

@@ -100,4 +100,22 @@ A conta de telefonia é um **PDF mensal por cliente**, gerado pelo mesmo cron ho
 
 ### E-mail do cliente
 
-Cada cliente tem um campo de **e-mail** (Editar cliente). Ele ainda não é usado: o envio automático das contas é a próxima etapa.
+Cada cliente tem um campo de **e-mail** (Editar cliente). É para onde a conta é enviada (seção 10).
+
+## 10. Envio das contas por e-mail (Resend) — sempre manual
+
+Nenhuma conta é enviada sozinha. O cron só **gera** a conta; ela fica **aguardando revisão** e aparece na **home** (widget "Contas aguardando revisão") e na aba **Contas** do cliente. Um usuário abre **Revisar** (PDF ao lado do e-mail), confere e escolhe **Enviar e-mail** ou **Ignorar envio**. Uma conta ignorada continua na aba Contas e pode ser enviada depois; uma enviada pode ser **reenviada**. Regerar uma conta tira as versões anteriores ainda pendentes da fila.
+
+Variáveis de ambiente:
+
+| Variável | Para quê |
+|---|---|
+| `RESEND_API_KEY` | chave da API do Resend (uma chave "só envio" basta) |
+| `EMAIL_FROM` | **obrigatória**; remetente de um **domínio verificado** no Resend, ex.: `LigueSemParar <contas@liguesemparar.com.br>` |
+| `EMAIL_REPLY_TO` | opcional; para onde vão as respostas |
+| `EMAIL_REDIRECT_TO` | opcional; **modo de teste**: todos os e-mails vão para este endereço (assunto com `[TESTE]` e o destinatário original no topo) |
+| `EMAIL_TRANSPORT=log` | envio **simulado**: nenhum e-mail sai; só registra (bom para desenvolvimento) |
+
+**Primeiro envio real:** defina `EMAIL_FROM` (domínio verificado) e, para testar sem risco, `EMAIL_REDIRECT_TO` com o seu e-mail; revise uma conta e envie. Quando estiver satisfeito, remova `EMAIL_REDIRECT_TO`.
+
+Todo envio fica registrado (tabela `email_messages`: destinatários, assunto, anexos, status, id do Resend e quem enviou). O motor de e-mail (`src/features/email`) é genérico: para outro tipo de e-mail, crie um template em `src/features/email/templates/` e chame `sendEmail(...)`.

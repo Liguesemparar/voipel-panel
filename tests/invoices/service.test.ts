@@ -72,6 +72,19 @@ describe("generateInvoice", () => {
     expect(await t.db.select().from(invoices)).toHaveLength(2);
   });
 
+  it("regerar marca como 'ignorada' as versões anteriores ainda pendentes (substituídas), mas não mexe nas já enviadas", async () => {
+    const c = await seed();
+    const mem = memoryStorage();
+    const v1 = await generateInvoice(deps({ storage: mem.storage }), input(c.id));
+    const v2 = await generateInvoice(deps({ storage: mem.storage }), input(c.id, { regenerate: true }));
+    await t.db.update(invoices).set({ sendStatus: "sent" }).where(eq(invoices.id, v2.id));
+    const v3 = await generateInvoice(deps({ storage: mem.storage }), input(c.id, { regenerate: true }));
+    const status = async (id: string) => (await t.db.select().from(invoices).where(eq(invoices.id, id)))[0].sendStatus;
+    expect(await status(v1.id)).toBe("ignored");
+    expect(await status(v2.id)).toBe("sent");
+    expect(await status(v3.id)).toBe("pending");
+  });
+
   it("período ainda aberto → PeriodOpenError (conta é só de período fechado)", async () => {
     const c = await seed();
     await expect(generateInvoice(deps(), input(c.id, { month: 11 }))).rejects.toBeInstanceOf(PeriodOpenError);
