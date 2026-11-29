@@ -43,6 +43,8 @@ next-env.d.ts
 
 # local-only
 .superpowers/
+# specs e planos de trabalho: citam clientes reais, ficam só na máquina local
+docs/superpowers/
 docs/samples/
 
 # PDFs das contas geradas em desenvolvimento

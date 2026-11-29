@@ -2,8 +2,6 @@
 
 Painel interno de gestão de contas VoIP lidas do PortaOne: cadastro de clientes e locais de acesso, espelho dos XDRs em Postgres e relatório mensal em PDF.
 
-- Design: `docs/superpowers/specs/2026-11-28-voipel-panel-design.md`
-- Plano de implementação: `docs/superpowers/plans/2026-11-28-voipel-panel.md`
 - Deploy e operação: `docs/deploy.md`
 
 ## Desenvolvimento

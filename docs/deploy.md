@@ -56,7 +56,7 @@ Só os customers **vinculados a um local** são sincronizados. Ao vincular um lo
 1. Entre no painel → **Clientes → Novo cliente** (dia inicial do período e dias até o vencimento).
 2. No cliente, **Atualizar lista do PortaOne** e vincule cada customer a um local.
 3. **Contas**: as contas dos períodos que fecham são geradas pelo cron (seção 9). Para gerar uma conta antes, ou de um período antigo, use **Gerar conta** na aba Contas do cliente (os dados do período são atualizados no PortaOne antes de gerar; se o PortaOne estiver fora do ar, nenhuma conta é gerada).
-4. REDE MODELO: lance o ajuste dos DIDs como *Credit Adjustment* no PortaOne **antes** do fechamento do período — o painel só mostra valores que existem no PortaOne. Se lançar depois que a conta já foi gerada, use **Regerar** (nasce a versão 2; a 1 fica guardada).
+4. Clientes com cobrança fora do PortaOne (por exemplo, taxa extra por DIDs): lance o ajuste como *Credit Adjustment* no PortaOne **antes** do fechamento do período — o painel só mostra valores que existem no PortaOne. Se lançar depois que a conta já foi gerada, use **Regerar** (nasce a versão 2; a 1 fica guardada).
 
 ## 6. Conferência
 
@@ -74,7 +74,7 @@ O logotipo é o da LigueSemParar (`public/brand/liguesemparar-logo.svg`; para o 
 
 ## 8. Tipo de cliente (pré/pós) e saldo mínimo
 
-Cada cliente tem um **tipo**: pré-pago (padrão) ou pós-pago. Pós-pago é o cliente de uso ilimitado com acerto no fim do mês (hoje FUNDEX e Rede Modelo; a migration `0004` os marca como pós-pagos pelo nome). Para pós-pagos:
+Cada cliente tem um **tipo**: pré-pago (padrão) ou pós-pago. Pós-pago é o cliente de uso ilimitado com acerto no fim do mês (a migration `0004` marcou como pós-pagos, pelo nome, os clientes que já existiam quando ela foi aplicada; para os demais, escolha o tipo ao cadastrar ou editar o cliente). Para pós-pagos:
 
 - a conta em PDF **não** tem a seção "Pagamentos / créditos manuais" nem coluna de saldo (as recargas são só saldo operacional);
 - a listagem de XDRs não mostra créditos.
