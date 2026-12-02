@@ -5,12 +5,18 @@ Painel interno `voipel-panel` na Vercel (plano Hobby) + Postgres do Marketplace 
 ## 1. Banco de dados (produção)
 
 1. No projeto da Vercel: **Storage → Create Database → Neon (Marketplace)**. A integração injeta `DATABASE_URL` (e variantes) no projeto.
-2. Traga as variáveis para a máquina e aplique as migrations:
+2. **As migrations são aplicadas pelo próprio deploy de produção.** O script `vercel-build` (`package.json`) roda `npm run db:migrate` antes do `next build`, usando a `DATABASE_URL` que a Vercel já tem; não é preciso baixar credenciais de produção.
+   - **Só em produção:** o script migra apenas quando `VERCEL_ENV=production`. Deploys de preview e builds locais não tocam no banco (a integração da Neon pode usar a mesma `DATABASE_URL` nos previews). Há teste disso em `tests/deploy/vercel-build.test.ts`.
+   - **Se a migration falhar, o build falha** e a versão que está no ar continua servindo.
+   - **Pré-requisito:** em **Settings → Build & Development → Build Command** da Vercel, deixe o campo **sem sobrescrever**. Um comando definido ali tem prioridade e o `vercel-build` seria ignorado.
+   - **Escreva migrations compatíveis com o código que está no ar**, porque elas rodam *antes* de a versão nova entrar: só crie tabelas e colunas (opcionais ou com valor padrão). Para remover ou renomear, faça em duas releases (primeiro o código deixa de usar, depois a migration remove).
+   - Rodar de novo é inofensivo: só as migrations pendentes são aplicadas.
+3. **Aplicar à mão** (emergência ou antes de ligar o `vercel-build`), sem gravar credenciais em disco:
    ```bash
-   vercel env pull .env.production.local
-   DATABASE_URL="$(grep ^DATABASE_URL= .env.production.local | cut -d= -f2- | tr -d '"')" npm run db:migrate
+   vercel link   # uma vez
+   vercel env run -e production -- npm run db:migrate
    ```
-   (`.env*.local` está no `.gitignore`.) Repita o `db:migrate` a cada release que traga migration nova.
+   O padrão da CLI é o ambiente `development`; sem o `-e production` as variáveis (e o banco) podem ser outros.
 
 ## 2. Variáveis de ambiente (Vercel → Settings → Environment Variables)
 
@@ -144,3 +150,44 @@ Como funciona:
 - A leitura usa `Account/get_full_vd_counter_info` e é guardada em memória por **1 minuto**; várias pessoas na home no mesmo minuto geram uma única consulta ao portal.
 - Se uma atualização falhar, o widget mostra a **última leitura boa**, marcada como defasada. Se o portal **recusar o login**, as novas tentativas são pausadas por 10 minutos, porque o PortaBilling bloqueia a conta após várias senhas erradas.
 - A home não espera esse portal: o widget carrega em segundo plano (com um esqueleto no lugar) e tem um limite de 8 s.
+
+## 12. API externa de franquia (para o servidor PBX)
+
+O painel expõe `GET /api/v1/franchise`, que lista a franquia de minutos de cada linha do portal DC (as mesmas do §11). O servidor PBX chama essa rota quando uma linha falha, para saber se a franquia **acabou**. A documentação de uso fica numa página **pública** (sem login) em `/docs` (ex.: `https://painel.exemplo.com/docs`), gerada a partir do código; para criar e documentar outros métodos da API, siga `docs/api-externa.md`.
+
+**Migration `0009`** (cria `api_tokens` e `franchise_snapshots`): é aplicada sozinha pelo deploy de produção (§1, script `vercel-build`). Se preferir aplicá-la antes do deploy, use o comando manual do §1: `vercel env run -e production -- npm run db:migrate`.
+
+**Tokens.** Em **Configurações → API externa** (só administradores) crie um token por sistema. O texto completo aparece **uma única vez**, na criação; o banco guarda só o hash. Para cortar um acesso, revogue o token (vale na hora).
+
+**Chamada** (a aba mostra o exemplo com a URL e as linhas do seu ambiente):
+
+```bash
+curl -s -H "Authorization: Bearer SEU_TOKEN" https://painel.exemplo.com/api/v1/franchise
+```
+
+```json
+{
+  "external": true,
+  "fetched_at": "2026-12-01T15:00:00.000Z",
+  "accounts": [
+    {
+      "account": "linha-a-sip", "status": "ok", "external": true, "fetched_at": "2026-12-01T15:00:00.000Z",
+      "unit": "minute", "used": 153.1, "limit": 630, "remaining": 476.9, "percent": 24.3,
+      "level": "ok", "exhausted": false, "blocks_when_exhausted": true, "period_end": "2026-12-31T23:00:00.000Z"
+    }
+  ]
+}
+```
+
+- **Decidir:** use `accounts[].exhausted` (`true` = franquia acabou).
+- **`external`:** `true` = lido do PortaOne (agora ou há até 30 s); `false` = dado **salvo localmente** (o portal não respondeu), possivelmente antigo: veja `fetched_at`. No topo, `external` só é `true` se todas as linhas vieram do PortaOne.
+- **Códigos:** `200` (corpo acima; parte pode ser dado salvo), `401` (token ausente, inválido ou revogado), `503` (portal DC não configurado ou nenhum dado disponível, nem salvo).
+- Linhas sem dado têm `status` diferente de `ok` (`no-franchise`, `not-found` ou `unavailable`) e não trazem números.
+
+**Cache e fallback.** A resposta fica em cache por **30 s** no Redis da Upstash (constante `FRANCHISE_API_TTL_SECONDS`), então o portal é consultado, em geral, no máximo a cada 30 s, qualquer que seja o número de chamadas. Fora do cache, o dado vem direto do PortaOne e cada leitura boa é gravada por linha no banco (`franchise_snapshots`) — é esse registro que serve de fallback quando o portal falha. Não há limite de requisições.
+
+| Variável | Para quê |
+|---|---|
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Redis (Upstash) do cache. A integração da Vercel pode injetá-las como `KV_REST_API_URL` / `KV_REST_API_TOKEN`; as duas formas valem |
+
+O Redis é opcional: sem as variáveis, ou se ele ficar fora do ar, a rota continua respondendo (sem o cache compartilhado; cada instância ainda guarda 30 s em memória). Se o login do portal for recusado, as tentativas pausam por 10 minutos (com o Redis configurado, a pausa vale para todas as instâncias) e a rota responde com os dados salvos. Um dado salvo cujo período de franquia já terminou não é servido: a linha sai como `unavailable`, porque o contador zerou e aquele consumo não vale mais.

@@ -18,6 +18,8 @@ export type FranchiseResult =
       /** A atualização mais recente falhou; estes são os últimos valores bons. */
       stale: boolean;
       refreshError?: string;
+      /** Por que a atualização falhou: `auth` = credencial recusada; `network` = qualquer outra falha. */
+      refreshKind?: "auth" | "network";
     }
   /** Nenhum dado disponível: `auth` = credencial recusada; `network` = qualquer outra falha. */
   | { state: "unavailable"; kind: "auth" | "network"; message: string };
@@ -92,16 +94,26 @@ export function createFranchiseService(opts: Options) {
       const auth = isAuthFault(err);
       const message = describe(err);
       const value: FranchiseResult = lastGood
-        ? { ...lastGood, stale: true, refreshError: message }
+        ? { ...lastGood, stale: true, refreshError: message, refreshKind: auth ? "auth" : "network" }
         : { state: "unavailable", kind: auth ? "auth" : "network", message };
       cache = { value, expiresAt: now() + (auth ? authBackoffMs : errorTtlMs) };
       return value;
     }
   }
 
+  /** Leitura boa só vale enquanto for mais nova que `maxAgeMs`; resultados de falha seguem o próprio prazo (pausas acima). */
+  const isFreshEnough = (value: FranchiseResult, maxAgeMs: number) =>
+    value.state !== "ready" || value.stale || now() - value.fetchedAt.getTime() < maxAgeMs;
+
   return {
-    get(): Promise<FranchiseResult> {
-      if (cache && now() < cache.expiresAt) return Promise.resolve(cache.value);
+    /**
+     * `maxAgeMs`: idade máxima aceita para reaproveitar uma leitura boa em cache (padrão: a que o TTL permitir).
+     * Serve a quem precisa de dado mais fresco que o widget; não fura as pausas depois de uma falha.
+     */
+    get(opts: { maxAgeMs?: number } = {}): Promise<FranchiseResult> {
+      if (cache && now() < cache.expiresAt && isFreshEnough(cache.value, opts.maxAgeMs ?? Infinity)) {
+        return Promise.resolve(cache.value);
+      }
       inFlight ??= refresh().finally(() => {
         inFlight = undefined;
       });

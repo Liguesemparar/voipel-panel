@@ -155,3 +155,75 @@ describe("createFranchiseService", () => {
     expect(calls.list).toBe(2);
   });
 });
+
+describe("createFranchiseService — maxAgeMs por chamada", () => {
+  it("com maxAgeMs menor que o TTL, uma leitura mais velha que isso é refeita (e a mais nova não)", async () => {
+    const { service, calls, advance } = setup(); // TTL do serviço: 60 s
+    await service.get({ maxAgeMs: 30_000 });
+    expect(calls.counters).toHaveLength(3);
+    advance(25_000);
+    await service.get({ maxAgeMs: 30_000 });
+    expect(calls.counters).toHaveLength(3); // 25 s < 30 s: reaproveita
+    advance(6_000);
+    await service.get({ maxAgeMs: 30_000 });
+    expect(calls.counters).toHaveLength(6); // 31 s ≥ 30 s: refaz
+    expect(calls.list).toBe(1); // as contas já resolvidas não são listadas de novo
+  });
+
+  it("sem maxAgeMs o TTL do serviço continua valendo (o widget não muda)", async () => {
+    const { service, calls, advance } = setup();
+    await service.get({ maxAgeMs: 30_000 });
+    advance(40_000);
+    await service.get();
+    expect(calls.counters).toHaveLength(3); // sem limite de idade, 40 s ainda está dentro do TTL de 60 s
+  });
+
+  it("com maxAgeMs 0 toda chamada refaz, mas chamadas simultâneas compartilham uma consulta", async () => {
+    const { service, calls } = setup();
+    await service.get({ maxAgeMs: 0 });
+    await service.get({ maxAgeMs: 0 });
+    expect(calls.counters).toHaveLength(6);
+    await Promise.all([service.get({ maxAgeMs: 0 }), service.get({ maxAgeMs: 0 }), service.get({ maxAgeMs: 0 })]);
+    expect(calls.counters).toHaveLength(9);
+  });
+
+  it("maxAgeMs 0 não fura a pausa de 10 min após credencial recusada", async () => {
+    const { service, calls, advance } = setup({ listError: AUTH() });
+    await service.get({ maxAgeMs: 0 });
+    advance(5 * 60_000);
+    await service.get({ maxAgeMs: 0 });
+    expect(calls.list).toBe(1);
+  });
+
+  it("maxAgeMs 0 não fura a espera curta de 15 s após uma falha comum", async () => {
+    const { service, calls, advance } = setup({ listError: new Error("fetch failed") });
+    await service.get({ maxAgeMs: 0 });
+    advance(5_000);
+    await service.get({ maxAgeMs: 0 });
+    expect(calls.list).toBe(1);
+    advance(11_000);
+    await service.get({ maxAgeMs: 0 });
+    expect(calls.list).toBe(2);
+  });
+});
+
+describe("createFranchiseService — refreshKind", () => {
+  it("com leitura anterior, credencial recusada marca refreshKind 'auth'", async () => {
+    const { service, state, advance } = setup();
+    await service.get();
+    state.counters = { 1: AUTH(), 2: AUTH(), 3: AUTH() };
+    advance(61_000);
+    const r = await service.get();
+    expect(r.state === "ready" && r.stale && r.refreshKind).toBe("auth");
+  });
+
+  it("com leitura anterior, falha comum marca refreshKind 'network'", async () => {
+    const { service, state, advance } = setup();
+    await service.get();
+    state.counters = { 1: new Error("boom"), 2: new Error("boom"), 3: new Error("boom") };
+    advance(61_000);
+    const r = await service.get();
+    expect(r.state === "ready" && r.stale && r.refreshKind).toBe("network");
+  });
+});
+

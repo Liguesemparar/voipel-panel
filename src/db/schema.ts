@@ -224,3 +224,25 @@ export const reportSettings = pgTable("report_settings", {
   updatedBy: text("updated_by"),
   updatedAt: tstz("updated_at").defaultNow().notNull(),
 });
+
+/** Tokens da API externa (`/api/v1/*`). Só o hash é guardado; o texto completo aparece uma única vez, na criação. */
+export const apiTokens = pgTable("api_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  /** Primeiros caracteres do token, só para identificá-lo na listagem. */
+  prefix: text("prefix").notNull(),
+  /** sha-256 (hex) do token. */
+  tokenHash: text("token_hash").notNull().unique(),
+  createdBy: text("created_by"),
+  createdAt: tstz("created_at").defaultNow().notNull(),
+  lastUsedAt: tstz("last_used_at"),
+  revokedAt: tstz("revoked_at"),
+});
+
+/** Última leitura boa da franquia de cada linha do portal DC: fallback da API externa quando o portal não responde. */
+export const franchiseSnapshots = pgTable("franchise_snapshots", {
+  account: text("account").primaryKey(),
+  /** `FranchiseUsage` em JSON (datas em ISO). */
+  payload: jsonb("payload").notNull(),
+  fetchedAt: tstz("fetched_at").notNull(),
+});

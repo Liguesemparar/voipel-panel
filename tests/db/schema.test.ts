@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { accessLocations, clients, poCustomers, xdrs } from "@/db/schema";
+import { accessLocations, apiTokens, clients, franchiseSnapshots, poCustomers, xdrs } from "@/db/schema";
 import { useTestDb } from "./helpers";
 
 const t = useTestDb();
@@ -53,5 +53,26 @@ describe("esquema", () => {
     });
     const [r] = await t.db.select().from(xdrs);
     expect(r.connectTime.toISOString()).toBe("2026-10-26T08:48:52.000Z");
+  });
+});
+
+describe("esquema da API externa", () => {
+  it("dois tokens com o mesmo hash são rejeitados", async () => {
+    const row = { name: "PBX", prefix: "vp_abcde", tokenHash: "a".repeat(64) };
+    await t.db.insert(apiTokens).values(row);
+    await expect(t.db.insert(apiTokens).values({ ...row, name: "Outro" })).rejects.toThrow();
+  });
+
+  it("snapshot da franquia é uma linha por conta", async () => {
+    const row = { account: "linha-a-sip", payload: { used: 1 }, fetchedAt: new Date("2026-12-01T12:00:00Z") };
+    await t.db.insert(franchiseSnapshots).values(row);
+    await expect(t.db.insert(franchiseSnapshots).values(row)).rejects.toThrow();
+    await t.db
+      .insert(franchiseSnapshots)
+      .values({ ...row, payload: { used: 2 } })
+      .onConflictDoUpdate({ target: franchiseSnapshots.account, set: { payload: { used: 2 } } });
+    const rows = await t.db.select().from(franchiseSnapshots);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].payload).toEqual({ used: 2 });
   });
 });
