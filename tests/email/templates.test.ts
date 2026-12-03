@@ -27,6 +27,13 @@ describe("invoiceEmail", () => {
     expect(m.text).toContain("Conta - Casa das Chaves - 2026-10.pdf");
   });
 
+  it("sem vencimento (pré-pago) o e-mail não fala em vencimento", () => {
+    const m = invoiceEmail({ ...input, dueDate: null });
+    expect(m.text).not.toMatch(/vencimento/i);
+    expect(m.html).not.toMatch(/vencimento/i);
+    expect(m.text).toContain("R$ 67,50");
+  });
+
   it("segunda versão avisa que substitui a anterior e entra no assunto", () => {
     const m = invoiceEmail({ ...input, revision: 2 });
     expect(m.subject).toContain("(versão 2)");

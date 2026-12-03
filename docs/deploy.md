@@ -100,7 +100,7 @@ A conta de telefonia é um **PDF mensal por cliente**, gerado pelo mesmo cron ho
 
 - **Quando:** 6 h (horário de Brasília) depois que o período do cliente fecha, por exemplo, período 26→25: gerada em 26 às 06:00. Só olha períodos que fecharam há no máximo 10 dias (no primeiro uso não inunda de contas antigas; essas se geram manualmente na aba Contas do cliente). Clientes inativos ou sem locais ficam de fora.
 - **Idempotente:** rodar de hora em hora não duplica. Se o PortaOne estiver fora do ar, a conta não é gerada e o cron tenta de novo na hora seguinte (o erro aparece em **Sincronização**, como "geração de contas").
-- **Documento fixo:** a conta guarda o PDF e os totais da época. "Regerar" cria a **versão 2** (a 1 continua guardada). O vencimento é o fim do período + os dias do cadastro do cliente.
+- **Documento fixo:** a conta guarda o PDF e os totais da época. "Regerar" cria a **versão 2** (a 1 continua guardada). O vencimento só existe em conta de cliente **pós-pago** (fim do período + os dias do cadastro); a conta de **pré-pago** sai sem vencimento (os créditos já foram pagos), no PDF, no e-mail e nas listas ("—"). Contas pré-pagas já geradas antes da mudança mantêm a data que tinham.
 - **Onde ficam os PDFs:** em desenvolvimento, na pasta `.storage/invoices/` (ou `INVOICE_STORAGE_DIR`). Na Vercel, no **Vercel Blob em modo privado** (não existe URL pública; o download passa por `/api/invoices/<id>/pdf`, com sessão).
 
 ### Configurar o Vercel Blob (uma vez)

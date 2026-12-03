@@ -56,7 +56,7 @@ export default async function ClientsPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">começa no dia {c.periodStartDay}</TableCell>
-                    <TableCell className="text-muted-foreground">{c.dueOffsetDays} dias após o fim</TableCell>
+                    <TableCell className="text-muted-foreground">{toBillingType(c.billingType) === "postpaid" ? `${c.dueOffsetDays} dias após o fim` : "—"}</TableCell>
                     <TableCell className="text-right tabular-nums">{c.locationCount}</TableCell>
                     <TableCell className="text-muted-foreground">
                       <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />

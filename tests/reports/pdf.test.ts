@@ -42,7 +42,7 @@ function data(locations: ReportLocation[], totals: Partial<ReportData["totals"]>
   return {
     client: { name: "Casa das Chaves", billingType },
     period,
-    dueDate: "2026-11-07",
+    dueDate: billingType === "postpaid" ? "2026-11-07" : null,
     generatedAt: new Date("2026-11-05T12:00:00Z"),
     locations,
     totals: { calls: "0.000000", adjustments: "0.000000", total: "0.000000", credits: "0.000000", ...totals },
@@ -61,7 +61,16 @@ async function textOf(pdf: Buffer): Promise<{ text: string; pages: number; pageT
 const hasImage = (pdf: Buffer) => pdf.toString("latin1").includes("/Subtype /Image");
 
 describe("renderReportPdf", () => {
-  it("gera um PDF com cliente, vencimento, totais e saldo", async () => {
+  it("pós-pago mostra o vencimento; pré-pago não tem vencimento", async () => {
+    const loc = location({ totals: { calls: "0.000000", adjustments: "0.000000", subtotal: "0.000000" } });
+    const pos = await textOf(await renderReportPdf(data([loc], {}, BRANDING, "postpaid")));
+    expect(pos.text).toContain("Vencimento: 07/11/2026");
+    const pre = await textOf(await renderReportPdf(data([loc], {}, BRANDING, "prepaid")));
+    expect(pre.text).not.toContain("Vencimento");
+    expect(pre.text).toContain("Gerado em");
+  });
+
+  it("gera um PDF com cliente, totais e saldo (pré-pago: sem vencimento)", async () => {
     const loc = location({
       outgoing: [call(1, "9.500000")],
       adjustments: [{ at: new Date("2026-10-03T18:49:00Z"), label: "2 LINHAS C/5 CANAIS - 09/2026", amount: "58.000000" }],
@@ -73,7 +82,7 @@ describe("renderReportPdf", () => {
     const { text } = await textOf(pdf);
     expect(text).toContain("Casa das Chaves");
     expect(text).toContain("R$ 67,50");
-    expect(text).toContain("07/11/2026");
+    expect(text).not.toContain("07/11/2026");
     expect(text).toContain("R$ 75,84");
     expect(text).toContain("2 LINHAS C/5 CANAIS - 09/2026");
     expect(text).toContain("-R$ 80,00");

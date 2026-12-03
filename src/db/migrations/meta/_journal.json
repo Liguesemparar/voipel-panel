@@ -71,6 +71,13 @@
       "when": 1796159043182,
       "tag": "0009_glamorous_albert_cleary",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796267039149,
+      "tag": "0010_invoices_due_date_nullable",
+      "breakpoints": true
     }
   ]
 }

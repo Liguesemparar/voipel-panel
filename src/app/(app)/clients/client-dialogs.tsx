@@ -79,7 +79,7 @@ function Fields({ defaults, withActive }: { defaults?: ClientLite; withActive?: 
         <FormField label="Período começa no dia" htmlFor="periodStartDay" hint="De 1 a 28.">
           <Input id="periodStartDay" name="periodStartDay" type="number" min={1} max={28} required defaultValue={defaults?.periodStartDay ?? 1} className="h-9" />
         </FormField>
-        <FormField label="Vencimento (dias)" htmlFor="dueOffsetDays" hint="Dias após o fim do período (0 a 30).">
+        <FormField label="Vencimento (dias)" htmlFor="dueOffsetDays" hint="Dias após o fim do período (0 a 30). Só vale para cliente pós-pago; a conta de pré-pago sai sem vencimento.">
           <Input id="dueOffsetDays" name="dueOffsetDays" type="number" min={0} max={30} required defaultValue={defaults?.dueOffsetDays ?? 7} className="h-9" />
         </FormField>
       </div>

@@ -54,8 +54,8 @@ async function newInvoice(clientId: string, mem = memoryStorage(), month = 10) {
 const deps = (mem: ReturnType<typeof memoryStorage>, s = mkSender()) => ({ deps: { db: t.db, storage: mem.storage, sender: s.sender, config, now: () => NOW }, sent: s.sent });
 
 describe("sendInvoice", () => {
-  it("envia o PDF arquivado ao e-mail do cliente, marca como enviada e liga ao registro do e-mail", async () => {
-    const c = await seed();
+  it("envia o PDF arquivado ao e-mail do cliente, marca como enviada e liga ao registro do e-mail (pós-pago leva o vencimento)", async () => {
+    const c = await seed({ billingType: "postpaid" });
     const { inv, mem } = await newInvoice(c.id);
     expect(inv.sendStatus).toBe("pending"); // conta nova nunca sai sozinha
     const { deps: d, sent } = deps(mem);

@@ -36,7 +36,8 @@ export type ReportBranding = {
 export type ReportData = {
   client: { name: string; billingType: BillingType };
   period: Period;
-  dueDate: string;
+  /** 'YYYY-MM-DD'; null em conta de pré-pago (os créditos já foram pagos, não há vencimento). */
+  dueDate: string | null;
   generatedAt: Date;
   locations: ReportLocation[];
   totals: { calls: string; adjustments: string; total: string; credits: string };

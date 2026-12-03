@@ -11,6 +11,10 @@ describe("formatação da conta", () => {
     expect(dueLabel("2026-11-07")).toBe("07/11/2026");
   });
 
+  it("conta sem vencimento (pré-pago) aparece como traço", () => {
+    expect(dueLabel(null)).toBe("—");
+  });
+
   it("nome do arquivo: mês do início do período (BRT) e versão a partir da 2ª", () => {
     expect(invoiceFilename("Casa das Chaves", new Date("2026-10-01T03:00:00Z"), 1)).toBe("Conta - Casa das Chaves - 2026-10.pdf");
     expect(invoiceFilename("REDE MODELO", new Date("2026-10-26T03:00:00Z"), 2)).toBe("Conta - REDE MODELO - 2026-10 (v2).pdf");

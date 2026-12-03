@@ -22,7 +22,7 @@ export function ClientHeader({ client, locationCount }: { client: Client; locati
   return (
     <PageHeader
       title={client.name}
-      description={`${BILLING_LABEL[client.billingType]} · período a partir do dia ${client.periodStartDay} · vencimento ${client.dueOffsetDays} dias após o fim · ${locationCount} ${locationCount === 1 ? "local" : "locais"}${client.email ? ` · ${client.email}` : ""}`}
+      description={`${BILLING_LABEL[client.billingType]} · período a partir do dia ${client.periodStartDay}${client.billingType === "postpaid" ? ` · vencimento ${client.dueOffsetDays} dias após o fim` : ""} · ${locationCount} ${locationCount === 1 ? "local" : "locais"}${client.email ? ` · ${client.email}` : ""}`}
       actions={
         <>
           <Link href={`/clients/${client.id}/locations`} className={buttonVariants({ variant: "outline", size: "lg" })}>

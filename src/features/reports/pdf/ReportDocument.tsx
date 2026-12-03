@@ -215,7 +215,7 @@ function renderItem(it: Item, i: number) {
 
 export function ReportDocument({ data }: { data: ReportData }) {
   const lastDay = data.period.lastDay.split("-").reverse().join("/");
-  const due = data.dueDate.split("-").reverse().join("/");
+  const due = data.dueDate ? data.dueDate.split("-").reverse().join("/") : null; // pré-pago não tem vencimento
   const first = formatSaoPaulo(data.period.startsAt).slice(0, 10);
   const withLoc = <T extends MoneyRow>(rows: T[], where: string) => rows.map((r) => ({ ...r, where }));
   const adjustments = data.locations.flatMap((l) => withLoc(l.adjustments, l.name));
@@ -229,7 +229,7 @@ export function ReportDocument({ data }: { data: ReportData }) {
         <FullHeader branding={data.branding} />
         <Text style={s.h1}>{data.client.name}</Text>
         <Text style={s.muted}>Conta de telefonia — período de {first} a {lastDay}</Text>
-        <Text style={s.muted}>Vencimento: {due} · Gerado em {formatSaoPaulo(data.generatedAt)}</Text>
+        <Text style={s.muted}>{due ? `Vencimento: ${due} · ` : ""}Gerado em {formatSaoPaulo(data.generatedAt)}</Text>
 
         <Text style={s.h2}>Resumo{multi ? " por local" : ""}</Text>
         <View style={s.head}>

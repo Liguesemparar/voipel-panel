@@ -5,8 +5,8 @@ import { escapeHtml, layoutHtml } from "./layout";
 export type InvoiceEmailInput = {
   clientName: string;
   periodLabel: string;
-  /** 'YYYY-MM-DD' */
-  dueDate: string;
+  /** 'YYYY-MM-DD'; null em conta de pré-pago (sem vencimento). */
+  dueDate: string | null;
   /** Total da conta, como string numérica (ex.: "67.500000"). */
   total: string;
   revision: number;
@@ -20,7 +20,7 @@ export type InvoiceEmailInput = {
 export function invoiceEmail(i: InvoiceEmailInput): { subject: string; html: string; text: string } {
   const subject = `Conta de telefonia — ${i.clientName} — ${i.periodLabel}${i.revision > 1 ? ` (versão ${i.revision})` : ""}`;
   const total = formatBRL(i.total);
-  const due = dueLabel(i.dueDate);
+  const due = i.dueDate ? dueLabel(i.dueDate) : null;
   const replaces = "Esta é a versão corrigida da conta e substitui a enviada anteriormente.";
 
   const text = [
@@ -30,7 +30,7 @@ export function invoiceEmail(i: InvoiceEmailInput): { subject: string; html: str
     ...(i.revision > 1 ? ["", replaces] : []),
     "",
     `Total: ${total}`,
-    `Vencimento: ${due}`,
+    ...(due ? [`Vencimento: ${due}`] : []),
     `Arquivo anexo: ${i.filename}`,
     "",
     "Em caso de dúvidas, é só responder este e-mail.",
@@ -44,7 +44,7 @@ export function invoiceEmail(i: InvoiceEmailInput): { subject: string; html: str
 ${i.revision > 1 ? `<p style="margin:0 0 12px;padding:10px 12px;background:#fffbeb;border-radius:6px;color:#92400e">${escapeHtml(replaces)}</p>` : ""}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0;border:1px solid #e5e7eb;border-radius:6px;width:100%">
   <tr><td style="padding:10px 14px;color:#6b7280">Total</td><td style="padding:10px 14px;text-align:right;font-weight:bold">${escapeHtml(total)}</td></tr>
-  <tr><td style="padding:10px 14px;color:#6b7280;border-top:1px solid #e5e7eb">Vencimento</td><td style="padding:10px 14px;text-align:right;font-weight:bold;border-top:1px solid #e5e7eb">${escapeHtml(due)}</td></tr>
+${due ? `  <tr><td style="padding:10px 14px;color:#6b7280;border-top:1px solid #e5e7eb">Vencimento</td><td style="padding:10px 14px;text-align:right;font-weight:bold;border-top:1px solid #e5e7eb">${escapeHtml(due)}</td></tr>\n` : ""}
 </table>
 <p style="margin:0 0 12px;color:#6b7280;font-size:13px">Arquivo anexo: ${escapeHtml(i.filename)}</p>
 <p style="margin:0">Em caso de dúvidas, é só responder este e-mail.</p>`;

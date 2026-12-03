@@ -133,8 +133,8 @@ export const invoices = pgTable(
     periodStart: tstz("period_start").notNull(),
     /** Exclusivo (00:00 BRT do dia seguinte ao último dia). */
     periodEnd: tstz("period_end").notNull(),
-    /** Vencimento, 'YYYY-MM-DD' (data em Brasília). */
-    dueDate: date("due_date", { mode: "string" }).notNull(),
+    /** Vencimento, 'YYYY-MM-DD' (data em Brasília). NULL em conta de cliente pré-pago: os créditos já foram pagos. */
+    dueDate: date("due_date", { mode: "string" }),
     revision: integer("revision").notNull().default(1),
     /** 'cron' (automática) | 'manual'. */
     trigger: text("trigger").notNull(),

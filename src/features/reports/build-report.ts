@@ -83,7 +83,7 @@ export async function buildReportData(
   return {
     client: { name: client.name, billingType: postpaid ? "postpaid" : "prepaid" },
     period,
-    dueDate: dueDate(period, client.dueOffsetDays),
+    dueDate: postpaid ? dueDate(period, client.dueOffsetDays) : null,
     generatedAt: (input.now ?? (() => new Date()))(),
     locations,
     branding: input.branding ?? toBranding(DEFAULT_REPORT_SETTINGS),

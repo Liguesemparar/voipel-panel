@@ -29,7 +29,7 @@ export function sampleReportData(branding: ReportBranding): ReportData {
   return {
     client: { name: "Cliente de Exemplo", billingType: "prepaid" },
     period: periodStartingIn(2026, 10, 1),
-    dueDate: "2026-11-07",
+    dueDate: null, // exemplo pré-pago: sem vencimento
     generatedAt: new Date("2026-11-05T12:00:00Z"),
     locations: [loc("Matriz", 1, "75.840000"), loc("Filial Centro", 2, null)],
     totals: { calls: "2.880000", adjustments: "116.000000", total: "118.880000", credits: "-160.000000" },

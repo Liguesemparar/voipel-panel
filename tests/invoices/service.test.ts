@@ -35,12 +35,18 @@ const deps = (o: { po?: ReturnType<typeof fakePo>["po"]; storage?: ReturnType<ty
 const input = (clientId: string, over: Record<string, unknown> = {}) => ({ clientId, year: 2026, month: 10, trigger: "manual" as const, userId: "u1", ...over });
 
 describe("generateInvoice", () => {
+  it("pós-pago grava o vencimento (fim do período + dias do cadastro)", async () => {
+    const c = await seed({ billingType: "postpaid" });
+    const inv = await generateInvoice(deps(), input(c.id));
+    expect(inv.dueDate).toBe("2026-11-07");
+  });
+
   it("sincroniza o período, gera o PDF, arquiva e registra a conta (versão 1)", async () => {
     const c = await seed();
     const mem = memoryStorage();
     const { po, windows } = fakePo();
     const inv = await generateInvoice(deps({ po, storage: mem.storage }), input(c.id));
-    expect(inv).toMatchObject({ clientId: c.id, revision: 1, trigger: "manual", generatedBy: "u1", dueDate: "2026-11-07" });
+    expect(inv).toMatchObject({ clientId: c.id, revision: 1, trigger: "manual", generatedBy: "u1", dueDate: null });
     expect(inv.periodStart.toISOString()).toBe("2026-10-01T03:00:00.000Z");
     expect(inv.periodEnd.toISOString()).toBe("2026-11-01T03:00:00.000Z");
     expect((inv.totals as { total: string }).total).toBe("67.500000");

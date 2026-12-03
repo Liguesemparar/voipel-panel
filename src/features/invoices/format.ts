@@ -7,7 +7,8 @@ export function invoicePeriodLabel(start: Date, end: Date): string {
   return `${f(DateTime.fromJSDate(start, { zone: ZONE }))} a ${f(DateTime.fromJSDate(end, { zone: ZONE }).minus({ days: 1 }))}`;
 }
 
-export const dueLabel = (iso: string) => iso.split("-").reverse().join("/");
+/** Vencimento DD/MM/AAAA; conta sem vencimento (pré-pago) vira "—". */
+export const dueLabel = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 
 /** Nome do PDF da conta ("Conta - Cliente - AAAA-MM.pdf"; versões depois da 1ª levam "(vN)"). Mês = mês em que o período começa. */
 export function invoiceFilename(clientName: string, periodStart: Date, revision: number): string {

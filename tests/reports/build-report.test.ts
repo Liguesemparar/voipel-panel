@@ -61,8 +61,13 @@ describe("buildReportData", () => {
     expect(loc.totals).toEqual({ calls: "9.500000", adjustments: "58.000000", subtotal: "67.500000" });
     expect(loc.credits.map((m) => m.amount)).toEqual(["-80.000000"]);
     expect(r.totals).toEqual({ calls: "9.500000", adjustments: "58.000000", total: "67.500000", credits: "-80.000000" });
-    expect(r.dueDate).toBe("2026-11-07");
+    expect(r.dueDate).toBeNull(); // pré-pago: os créditos já foram pagos, a conta não tem vencimento
     expect(r.client.name).toBe("Casa das Chaves");
+  });
+
+  it("pós-pago tem vencimento (fim do período + dias do cadastro)", async () => {
+    const c = await seedClient({ billingType: "postpaid", locs: [{ iCustomer: 20306, name: "Loja", po: "Pos - Loja Modelo" }] });
+    expect((await build(c.id)).dueDate).toBe("2026-11-07");
   });
 
   it("soma antes de arredondar: 3 × 0,5778 = 1,7334 → R$ 1,73 (não 1,74)", async () => {

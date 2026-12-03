@@ -109,7 +109,7 @@ export async function generateInvoice(deps: InvoiceDeps, input: GenerateInvoiceI
         clientId: client.id,
         periodStart: period.startsAt,
         periodEnd: period.endsAt,
-        dueDate: dueDate(period, client.dueOffsetDays),
+        dueDate: client.billingType === "postpaid" ? dueDate(period, client.dueOffsetDays) : null,
         revision,
         trigger: input.trigger,
         totals: data.totals,
