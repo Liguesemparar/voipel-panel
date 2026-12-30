@@ -37,6 +37,14 @@ describe("GET /api/v1/franchise", () => {
     expect(h.external).not.toHaveBeenCalled();
   });
 
+  it("banco indisponível para validar o token (e token nunca visto) → 503, sem tratar como token inválido", async () => {
+    h.verify.mockRejectedValue(Object.assign(new Error("Failed query"), { cause: { code: "53000" } }));
+    const res = await call("Bearer vp_ok");
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "Banco de dados indisponível; tente novamente." });
+    expect(h.external).not.toHaveBeenCalled();
+  });
+
   it("DC não configurado → 503", async () => {
     h.external.mockResolvedValue({ state: "not-configured", missing: ["PORTAONE_DC_BASE_URL"], invalid: [] });
     const res = await call("Bearer vp_ok");

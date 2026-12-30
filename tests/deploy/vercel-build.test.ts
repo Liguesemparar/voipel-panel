@@ -14,7 +14,7 @@ const pkg = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"
 };
 const script = pkg.scripts["vercel-build"];
 
-const MIGRATE = "npm run db:migrate";
+const MIGRATE = "npm run db:migrate -- --skip-if-unavailable";
 const BUILD = "next build";
 
 function run(opts: { vercelEnv?: string; migrate?: string }) {
@@ -48,6 +48,10 @@ describe("script vercel-build", () => {
     const r = run({});
     expect(r.status).toBe(0);
     expect(r.out).toEqual(["BUILD"]);
+  });
+
+  it("o build de produção tolera banco INACESSÍVEL (quota, conexão), mas não migration que falha", () => {
+    expect(script).toContain("--skip-if-unavailable");
   });
 
   it("se a migration falhar em produção, o build não acontece e o script falha", () => {

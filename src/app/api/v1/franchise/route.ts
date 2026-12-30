@@ -1,6 +1,8 @@
 import { getDb } from "@/db/client";
+import { authenticateApiToken, parseStaticTokenHashes } from "@/features/api-tokens/authenticate";
 import { parseBearer, verifyApiToken } from "@/features/api-tokens/service";
 import { getExternalFranchise } from "@/features/franchise";
+import { createJsonCacheFromEnv } from "@/lib/json-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +17,11 @@ const fail = (error: string, status: number, headers: Record<string, string> = {
  */
 export async function GET(req: Request) {
   const token = parseBearer(req.headers.get("authorization"));
-  const caller = token ? await verifyApiToken(getDb(), token) : null;
-  if (!caller) return fail("Token inválido ou ausente.", 401, { "WWW-Authenticate": "Bearer" });
+  const auth = token
+    ? await authenticateApiToken(token, { verify: () => verifyApiToken(getDb(), token), cache: createJsonCacheFromEnv(), staticHashes: parseStaticTokenHashes(process.env.API_TOKEN_HASHES) })
+    : ({ state: "invalid" } as const);
+  if (auth.state === "unavailable") return fail("Banco de dados indisponível; tente novamente.", 503);
+  if (auth.state === "invalid") return fail("Token inválido ou ausente.", 401, { "WWW-Authenticate": "Bearer" });
 
   const data = await getExternalFranchise();
   if (data.state === "not-configured") return fail("Portal DC não configurado.", 503);

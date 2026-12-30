@@ -5,9 +5,10 @@ Painel interno `voipel-panel` na Vercel (plano Hobby) + Postgres do Marketplace 
 ## 1. Banco de dados (produção)
 
 1. No projeto da Vercel: **Storage → Create Database → Neon (Marketplace)**. A integração injeta `DATABASE_URL` (e variantes) no projeto.
-2. **As migrations são aplicadas pelo próprio deploy de produção.** O script `vercel-build` (`package.json`) roda `npm run db:migrate` antes do `next build`, usando a `DATABASE_URL` que a Vercel já tem; não é preciso baixar credenciais de produção.
+2. **As migrations são aplicadas pelo próprio deploy de produção.** O script `vercel-build` (`package.json`) roda `npm run db:migrate -- --skip-if-unavailable` antes do `next build`, usando a `DATABASE_URL` que a Vercel já tem; não é preciso baixar credenciais de produção.
    - **Só em produção:** o script migra apenas quando `VERCEL_ENV=production`. Deploys de preview e builds locais não tocam no banco (a integração da Neon pode usar a mesma `DATABASE_URL` nos previews). Há teste disso em `tests/deploy/vercel-build.test.ts`.
    - **Se a migration falhar, o build falha** e a versão que está no ar continua servindo.
+   - **Exceção: banco inacessível** (quota da Neon estourada, conexão recusada/caída). Aí o deploy **segue** com um aviso no log (`migrations NÃO foram aplicadas`), para que as rotas que não dependem do banco (ex.: `/api/v1/franchise`) continuem no ar. Se esse deploy trazia migration nova, **reimplante quando o banco voltar**. A migração manual (sem a opção) continua falhando nesse caso.
    - **Pré-requisito:** em **Settings → Build & Development → Build Command** da Vercel, deixe o campo **sem sobrescrever**. Um comando definido ali tem prioridade e o `vercel-build` seria ignorado.
    - **Escreva migrations compatíveis com o código que está no ar**, porque elas rodam *antes* de a versão nova entrar: só crie tabelas e colunas (opcionais ou com valor padrão). Para remover ou renomear, faça em duas releases (primeiro o código deixa de usar, depois a migration remove).
    - Rodar de novo é inofensivo: só as migrations pendentes são aplicadas.
@@ -140,6 +141,7 @@ A home mostra, para um conjunto fixo de linhas de **outro portal PortaBilling** 
 | `PORTAONE_DC_BASE_URL` | URL do portal DC, com a porta, ex.: `https://portal-dc.exemplo.com:8444` |
 | `PORTAONE_DC_LOGIN` | login do cliente no portal DC |
 | `PORTAONE_DC_PASSWORD` | senha desse login (o portal DC autentica por senha) |
+| `API_TOKEN_HASHES` | (opcional) hashes SHA-256 de tokens da API externa que valem **sem banco e sem Redis**, separados por vírgula. Gere com `printf '%s' 'vp_SEU_TOKEN' \| shasum -a 256` (só o hash vai para a variável, nunca o token). Esses tokens não aparecem em Configurações e só se revogam tirando o hash e reimplantando |
 | `PORTAONE_DC_ALTERNATIVE` | (opcional) a outra senha do mesmo login. A senha do portal DC é trocada de tempos em tempos, alternando entre duas: com as duas cadastradas, o painel usa a que funciona e, ao ver uma recusada, passa para a outra e **lembra** qual funcionou (memória do processo + Redis, se houver), sem insistir na recusada. Só a posição é guardada, nunca a senha |
 | `PORTAONE_DC_ACCOUNTS` | ids das linhas, separados por vírgula, ex.: `linha-a-sip,linha-b-sip,linha-c-sip` |
 
