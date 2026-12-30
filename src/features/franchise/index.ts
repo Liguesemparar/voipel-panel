@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getDb } from "@/db/client";
 import { createJsonCacheFromEnv } from "@/lib/json-cache";
 import { readDcConfig, type DcConfig } from "./config";
@@ -15,6 +16,12 @@ export type ExternalFranchiseData = NotConfigured | { state: "unavailable" } | {
 
 let service: FranchiseService | undefined;
 let external: ExternalFranchise | undefined;
+
+/** Impressão do login + senhas configurados (muda quando alguma senha muda); a senha em si nunca sai daqui. */
+function credentialScope(cfg: DcConfig): string {
+  const material = [cfg.baseUrl, cfg.login, cfg.password, cfg.alternativePassword ?? ""].join("\n");
+  return createHash("sha256").update(material).digest("hex").slice(0, 12);
+}
 
 /** Um único serviço por processo (cache e sessão do portal reaproveitados): o widget e a API externa o compartilham. */
 function getService(cfg: DcConfig, env: Env): FranchiseService {
@@ -58,6 +65,7 @@ export async function getExternalFranchise(env: Env = process.env): Promise<Exte
     live: (maxAgeMs) => svc.get({ maxAgeMs }),
     snapshots: createSnapshotStore(getDb()),
     cache: createJsonCacheFromEnv(env),
+    credentialScope: credentialScope(cfg.config),
   });
   const body = await external.get();
   return body ? { state: "ready", body } : { state: "unavailable" };

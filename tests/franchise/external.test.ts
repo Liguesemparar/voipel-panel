@@ -61,13 +61,13 @@ function fakeCache(initial?: FranchiseApiBody) {
   return { cache, sets, gets, store };
 }
 
-function setup(o: { live?: FranchiseResult | (() => Promise<FranchiseResult>); snaps?: SnapshotLine[]; cache?: ReturnType<typeof fakeCache> | null; snapOver?: Partial<SnapshotStore> } = {}) {
+function setup(o: { live?: FranchiseResult | (() => Promise<FranchiseResult>); snaps?: SnapshotLine[]; cache?: ReturnType<typeof fakeCache> | null; snapOver?: Partial<SnapshotStore>; credentialScope?: string } = {}) {
   const liveOpt = o.live;
   const allLive = ready([ok("linha-a-sip", 153.1), ok("linha-b-sip", 0, 420), ok("linha-c-sip", 600)]);
   const live = vi.fn<(maxAgeMs: number) => Promise<FranchiseResult>>(typeof liveOpt === "function" ? liveOpt : async () => liveOpt ?? allLive);
   const snaps = fakeSnapshots(o.snaps, o.snapOver);
   const cache = o.cache === null ? undefined : (o.cache ?? fakeCache());
-  const ext = createExternalFranchise({ accounts: ACCOUNTS, live, snapshots: snaps.store, cache: cache?.cache, now: () => NOW });
+  const ext = createExternalFranchise({ accounts: ACCOUNTS, live, snapshots: snaps.store, cache: cache?.cache, now: () => NOW, credentialScope: o.credentialScope });
   return { ext, live, snaps, cache };
 }
 
@@ -279,6 +279,24 @@ describe("pausa após login recusado, compartilhada entre instâncias", () => {
     const stale: FranchiseResult = { ...ready([ok("linha-a-sip", 9)], 0, true), refreshError: "x", refreshKind: "auth" };
     await setup({ live: stale, snaps: [snap("linha-a-sip", 5, "2026-12-01T10:00:00Z")], cache: c }).ext.get();
     expect(c.sets.some((x) => x.key === "franchise:auth-paused")).toBe(true);
+  });
+
+  it("a pausa é por credencial: trocar a senha (novo escopo) libera na hora, sem esperar os 10 minutos", async () => {
+    const c = fakeCache();
+    const snaps = [snap("linha-a-sip", 5, "2026-12-01T10:00:00Z")];
+    await setup({ live: AUTH_DOWN, snaps, cache: c, credentialScope: "senhas-antigas" }).ext.get();
+    expect(c.sets.some((x) => x.key === "franchise:auth-paused:senhas-antigas")).toBe(true);
+    c.store.delete("franchise:v1");
+
+    const novo = setup({ live: live3, snaps, cache: c, credentialScope: "senhas-novas" });
+    expect((await novo.ext.get())?.external).toBe(true);
+    expect(novo.live).toHaveBeenCalledTimes(1);
+
+    // com as mesmas senhas, a pausa continua valendo
+    c.store.delete("franchise:v1");
+    const igual = setup({ live: live3, snaps, cache: c, credentialScope: "senhas-antigas" });
+    await igual.ext.get();
+    expect(igual.live).not.toHaveBeenCalled();
   });
 
   it("falha comum de rede NÃO grava pausa", async () => {

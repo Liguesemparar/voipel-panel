@@ -52,6 +52,11 @@ type Options = {
   cache?: JsonCache;
   ttlSeconds?: number;
   now?: () => number;
+  /**
+   * Identifica as credenciais em uso (impressão, nunca a senha). A pausa após login recusado vale só para elas: quem
+   * troca as senhas nas variáveis de ambiente não fica preso à recusa das antigas.
+   */
+  credentialScope?: string;
 };
 
 /** % com 1 casa; só chega a 100 quando a franquia de fato esgotou (629,8 de 630 mostra 99,9, não 100). */
@@ -85,10 +90,11 @@ function usageLine(account: string, usage: FranchiseUsage, fetchedAt: Date, exte
 export function createExternalFranchise(opts: Options) {
   const ttlSeconds = opts.ttlSeconds ?? FRANCHISE_API_TTL_SECONDS;
   const now = opts.now ?? Date.now;
+  const pauseKey = opts.credentialScope ? `${AUTH_PAUSED_KEY}:${opts.credentialScope}` : AUTH_PAUSED_KEY;
 
   async function build(): Promise<{ body: FranchiseApiBody; cacheTtl: number } | null> {
     let result: FranchiseResult | undefined;
-    if (await opts.cache?.get<boolean>(AUTH_PAUSED_KEY)) {
+    if (await opts.cache?.get<boolean>(pauseKey)) {
       result = { state: "unavailable", kind: "auth", message: "Login do portal recusado; tentativas em pausa." };
     } else {
       try {
@@ -99,7 +105,7 @@ export function createExternalFranchise(opts: Options) {
       const refused =
         (result?.state === "unavailable" && result.kind === "auth") ||
         (result?.state === "ready" && result.stale && result.refreshKind === "auth");
-      if (refused) await opts.cache?.set(AUTH_PAUSED_KEY, true, AUTH_PAUSE_SECONDS);
+      if (refused) await opts.cache?.set(pauseKey, true, AUTH_PAUSE_SECONDS);
     }
     // Resultado "stale" são valores antigos em memória: o snapshot do banco é a fonte única de fallback.
     const live = result?.state === "ready" && !result.stale ? result : undefined;
