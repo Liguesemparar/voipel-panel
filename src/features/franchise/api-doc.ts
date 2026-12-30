@@ -28,5 +28,24 @@ export const franchiseDoc: ApiEndpointDoc = {
     const { curl, response } = buildApiExample({ baseUrl, accounts: [] });
     return { request: curl, response };
   },
+  notes: [
+    {
+      title: "Temporariamente em branco",
+      body: "Por ora esta rota devolve `accounts` vazio, sem consultar o portal. Use `GET /api/v1/franchise2` (mesmo formato) para a franquia real.",
+    },
+    FRANCHISE_DECISION_NOTE,
+  ],
+};
+
+/** `GET /api/v1/franchise2`: o mesmo método completo, enquanto `/franchise` está em branco. */
+export const franchise2Doc: ApiEndpointDoc = {
+  ...franchiseDoc,
+  id: "franchise2",
+  path: "/api/v1/franchise2",
+  title: "Franquia das linhas DC (completa)",
+  example: (baseUrl) => {
+    const { request, response } = franchiseDoc.example(baseUrl);
+    return { request: request.replace("/api/v1/franchise", "/api/v1/franchise2"), response };
+  },
   notes: [FRANCHISE_DECISION_NOTE],
 };
