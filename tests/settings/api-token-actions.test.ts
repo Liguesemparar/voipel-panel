@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { eq } from "drizzle-orm";
 import { apiTokens } from "@/db/schema";
 import { createApiToken, hashToken } from "@/features/api-tokens/service";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
 const h = vi.hoisted(() => ({ requireAdmin: vi.fn(), revalidate: vi.fn() }));
 vi.mock("@/lib/auth-server", () => ({ requireAdmin: h.requireAdmin }));
@@ -10,7 +10,7 @@ vi.mock("next/cache", () => ({ revalidatePath: h.revalidate }));
 
 import { createApiTokenAction, revokeApiTokenAction } from "@/app/(app)/settings/api-token-actions";
 
-const t = useTestDb();
+const t = setupTestDb();
 const ADMIN = { userId: "admin-1", email: "a@exemplo.com", name: "Admin", role: "admin" as const };
 const form = (name: string) => {
   const f = new FormData();
@@ -18,7 +18,7 @@ const form = (name: string) => {
   return f;
 };
 
-// As ações usam `getDb()` (DATABASE_URL); aponta para o mesmo banco de teste (mesma conexão do `useTestDb`).
+// As ações usam `getDb()` (DATABASE_URL); aponta para o mesmo banco de teste (mesma conexão do `setupTestDb`).
 const savedUrl = process.env.DATABASE_URL;
 beforeAll(() => {
   process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;

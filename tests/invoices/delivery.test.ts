@@ -16,10 +16,10 @@ import {
 import { generateInvoice } from "@/features/invoices/service";
 import { EmailSendError, type EmailSender, type OutgoingEmail } from "@/features/email/types";
 import { saveReportSettings } from "@/features/settings/report-settings";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 import { fakePo, memoryStorage } from "./helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 const NOW = new Date("2026-11-28T15:00:00Z");
 const config = { from: "LigueSemParar <contas@liguesemparar.com.br>" };
 

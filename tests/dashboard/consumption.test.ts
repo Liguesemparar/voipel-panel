@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { accessLocations, clients, poCustomers, xdrs } from "@/db/schema";
 import { dailyConsumption } from "@/features/dashboard/consumption";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 // 28/11/2026 12:00 BRT
 const NOW = new Date("2026-11-28T15:00:00Z");
 

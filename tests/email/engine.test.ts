@@ -3,9 +3,9 @@ import { eq } from "drizzle-orm";
 import { emailMessages } from "@/db/schema";
 import { sendEmail, EmailValidationError } from "@/features/email/engine";
 import { EmailSendError, type EmailSender, type OutgoingEmail } from "@/features/email/types";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 const config = { from: "LigueSemParar <contas@liguesemparar.com.br>", replyTo: "suporte@liguesemparar.com.br" };
 
 function sender(over: Partial<EmailSender> = {}) {

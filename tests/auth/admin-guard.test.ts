@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createAuth, type Auth } from "@/lib/auth";
 import { createUser } from "@/features/auth/users";
 import { ForbiddenError, requireAdminSession, requireSession } from "@/features/auth/session";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 const SECRET = "segredo-de-teste-com-mais-de-32-caracteres";
 
 async function cookieFor(auth: Auth, email: string, role?: "admin" | "common") {

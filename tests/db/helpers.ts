@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import { getDb, closeDb, type Db } from "@/db/client";
 
 /** Banco de teste isolado (`voipel_test`): migra uma vez e zera as tabelas antes de cada teste. */
-export function useTestDb(): { db: Db } {
+export function setupTestDb(): { db: Db } {
   const ref = { db: undefined as unknown as Db };
   beforeAll(async () => {
     ref.db = getDb(process.env.TEST_DATABASE_URL);

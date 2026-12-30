@@ -43,4 +43,20 @@ describe("readDcConfig", () => {
       invalid: ["PORTAONE_DC_BASE_URL"],
     });
   });
+
+  it("senha alternativa é opcional e entra depois da principal", () => {
+    const r = readDcConfig({ ...full, PORTAONE_DC_ALTERNATIVE: " outra-senha " });
+    expect(r).toMatchObject({ ok: true, config: { password: "dc-pass", alternativePassword: "outra-senha" } });
+  });
+
+  it("sem alternativa (ou igual à principal), só há uma senha", () => {
+    expect(readDcConfig(full)).toMatchObject({ ok: true, config: { alternativePassword: undefined } });
+    expect(readDcConfig({ ...full, PORTAONE_DC_ALTERNATIVE: "dc-pass" })).toMatchObject({ ok: true, config: { alternativePassword: undefined } });
+    expect(readDcConfig({ ...full, PORTAONE_DC_ALTERNATIVE: "   " })).toMatchObject({ ok: true, config: { alternativePassword: undefined } });
+  });
+
+  it("alternativa sozinha não basta: a senha principal continua obrigatória", () => {
+    const r = readDcConfig({ ...full, PORTAONE_DC_PASSWORD: undefined, PORTAONE_DC_ALTERNATIVE: "x" });
+    expect(r).toMatchObject({ ok: false, missing: ["PORTAONE_DC_PASSWORD"] });
+  });
 });

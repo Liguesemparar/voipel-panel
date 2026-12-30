@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { accessLocations, clients, poCustomers } from "@/db/schema";
 import { historyCoverage } from "@/features/sync/history";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 
 describe("historyCoverage", () => {
   it("conta locais vinculados e quantos ainda não têm o histórico desde a data pedida", async () => {

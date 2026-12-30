@@ -3,9 +3,9 @@ import { accessLocations, clients, poCustomers, xdrs } from "@/db/schema";
 import { buildReportData } from "@/features/reports/build-report";
 import { formatBRL } from "@/lib/money";
 import { periodStartingIn } from "@/lib/time";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 const OCT = periodStartingIn(2026, 10, 1);
 const REDE = periodStartingIn(2026, 10, 26);
 const NOW = new Date("2026-11-28T15:00:00Z");

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { accessLocations, clients, poCustomers } from "@/db/schema";
 import { clientBalances } from "@/features/dashboard/balances";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 
 type Loc = { i: number; name: string; balance: string | null; syncedAt?: string };
 async function seedClient(name: string, opts: { billingType?: "prepaid" | "postpaid"; minBalance?: string | null; active?: boolean }, locs: Loc[]) {

@@ -91,7 +91,7 @@ function Body({ data }: { data: FranchiseWidgetData }) {
         <AlertTitle>{data.kind === "auth" ? "O portal DC recusou o login" : "Não foi possível consultar o portal DC"}</AlertTitle>
         <AlertDescription>
           {data.kind === "auth"
-            ? "Confira PORTAONE_DC_LOGIN e PORTAONE_DC_PASSWORD. Novas tentativas só em alguns minutos, para não bloquear a conta."
+            ? "Confira PORTAONE_DC_LOGIN e PORTAONE_DC_PASSWORD (e PORTAONE_DC_ALTERNATIVE, se usar a segunda senha). Novas tentativas só em alguns minutos, para não bloquear a conta."
             : "Uma nova tentativa acontece em instantes."}{" "}
           Detalhe: {data.message}
         </AlertDescription>

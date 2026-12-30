@@ -10,9 +10,9 @@ import {
   getClientWithLocations,
   updateClient,
 } from "@/features/clients/service";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 const NOW = new Date("2026-11-28T15:00:00Z");
 
 async function seedPo() {

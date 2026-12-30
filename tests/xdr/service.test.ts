@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { accessLocations, clients, poCustomers, syncState, xdrs } from "@/db/schema";
 import { listXdrs } from "@/features/xdr/service";
 import { periodStartingIn } from "@/lib/time";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 const OCT = periodStartingIn(2026, 10, 1);
 
 let seq = 1;

@@ -1,6 +1,7 @@
 import { getDb } from "@/db/client";
 import { createJsonCacheFromEnv } from "@/lib/json-cache";
 import { readDcConfig, type DcConfig } from "./config";
+import { createCredentialHint } from "./credential-hint";
 import { createDcClient } from "./dc-client";
 import { createExternalFranchise, type ExternalFranchise, type FranchiseApiBody } from "./external";
 import { createFranchiseService, type FranchiseResult, type FranchiseService } from "./service";
@@ -16,11 +17,17 @@ let service: FranchiseService | undefined;
 let external: ExternalFranchise | undefined;
 
 /** Um único serviço por processo (cache e sessão do portal reaproveitados): o widget e a API externa o compartilham. */
-function getService(cfg: DcConfig): FranchiseService {
-  service ??= createFranchiseService({
+function getService(cfg: DcConfig, env: Env): FranchiseService {
+  if (service) return service;
+  // A senha do portal alterna entre duas: a que funcionou fica guardada (Redis, se houver) para não insistir na recusada.
+  const passwords = [cfg.password, ...(cfg.alternativePassword ? [cfg.alternativePassword] : [])];
+  const hint = createCredentialHint(createJsonCacheFromEnv(env), passwords);
+  service = createFranchiseService({
     client: createDcClient({
       baseUrl: cfg.baseUrl,
-      credentials: { login: cfg.login, password: cfg.password },
+      credentials: passwords.map((password) => ({ login: cfg.login, password })),
+      preferred: hint.preferred,
+      onActive: hint.onActive,
       timeoutMs: 8_000, // a home não pode ficar presa num portal lento
     }),
     accounts: cfg.accounts,
@@ -35,7 +42,7 @@ function getService(cfg: DcConfig): FranchiseService {
 export async function getFranchise(env: Env = process.env): Promise<FranchiseWidgetData> {
   const cfg = readDcConfig(env);
   if (!cfg.ok) return { state: "not-configured", missing: cfg.missing, invalid: cfg.invalid };
-  return getService(cfg.config).get();
+  return getService(cfg.config, env).get();
 }
 
 /**
@@ -45,7 +52,7 @@ export async function getFranchise(env: Env = process.env): Promise<FranchiseWid
 export async function getExternalFranchise(env: Env = process.env): Promise<ExternalFranchiseData> {
   const cfg = readDcConfig(env);
   if (!cfg.ok) return { state: "not-configured", missing: cfg.missing, invalid: cfg.invalid };
-  const svc = getService(cfg.config);
+  const svc = getService(cfg.config, env);
   external ??= createExternalFranchise({
     accounts: cfg.config.accounts,
     live: (maxAgeMs) => svc.get({ maxAgeMs }),

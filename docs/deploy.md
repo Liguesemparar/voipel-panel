@@ -140,6 +140,7 @@ A home mostra, para um conjunto fixo de linhas de **outro portal PortaBilling** 
 | `PORTAONE_DC_BASE_URL` | URL do portal DC, com a porta, ex.: `https://portal-dc.exemplo.com:8444` |
 | `PORTAONE_DC_LOGIN` | login do cliente no portal DC |
 | `PORTAONE_DC_PASSWORD` | senha desse login (o portal DC autentica por senha) |
+| `PORTAONE_DC_ALTERNATIVE` | (opcional) a outra senha do mesmo login. A senha do portal DC é trocada de tempos em tempos, alternando entre duas: com as duas cadastradas, o painel usa a que funciona e, ao ver uma recusada, passa para a outra e **lembra** qual funcionou (memória do processo + Redis, se houver), sem insistir na recusada. Só a posição é guardada, nunca a senha |
 | `PORTAONE_DC_ACCOUNTS` | ids das linhas, separados por vírgula, ex.: `linha-a-sip,linha-b-sip,linha-c-sip` |
 
 Todas são opcionais: sem elas, o widget só avisa o que falta configurar (o resto do painel não é afetado). Na Vercel, cadastre as quatro em **Settings → Environment Variables** e faça um redeploy.

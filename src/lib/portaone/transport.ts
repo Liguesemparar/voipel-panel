@@ -12,7 +12,15 @@ export type PortaOneCredentials = { login: string } & ({ token: string; password
 
 export type PortaOneTransportOptions = {
   baseUrl: string;
-  credentials: PortaOneCredentials;
+  /**
+   * Credencial, ou uma lista delas (a mesma conta com senhas que se alternam). Com lista, o login tenta primeiro a que
+   * funcionou por último e só passa para a seguinte quando o portal RECUSA a credencial; falha de rede/portal não troca nada.
+   */
+  credentials: PortaOneCredentials | PortaOneCredentials[];
+  /** Posição (em `credentials`) que se sabe ter funcionado, vinda de fora (ex.: Redis); consultada só quando ainda não se sabe nada. */
+  preferred?: () => number | undefined | Promise<number | undefined>;
+  /** Avisada quando a credencial em uso muda (ou é descoberta sem dica), para guardar o achado. Falha aqui é ignorada. */
+  onActive?: (index: number) => void | Promise<void>;
   fetch?: typeof fetch;
   timeoutMs?: number;
 };
@@ -26,6 +34,7 @@ export type PortaOneTransport = {
 };
 
 const AUTH_FAULT = "Client.Session.check_auth";
+const LOGIN_REFUSED = "Server.Session.auth_failed";
 
 /**
  * Camada HTTP comum a todos os clientes PortaOne: login (token ou senha), reaproveitamento do access token
@@ -34,11 +43,14 @@ const AUTH_FAULT = "Client.Session.check_auth";
 export function createPortaOneTransport(opts: PortaOneTransportOptions): PortaOneTransport {
   const doFetch = opts.fetch ?? fetch;
   const base = opts.baseUrl.replace(/\/+$/, "");
-  const { login: loginName, ...secret } = opts.credentials;
-  const secretValue = "token" in secret && secret.token ? secret.token : (secret as { password: string }).password;
+  const list = Array.isArray(opts.credentials) ? opts.credentials : [opts.credentials];
+  const secretOf = (c: PortaOneCredentials) => ("token" in c && c.token ? c.token : (c as { password: string }).password);
+  const secrets = list.map(secretOf).filter(Boolean);
   let accessToken: string | undefined;
+  let active: number | undefined; // posição que funcionou por último (memória deste processo)
+  let reported: number | undefined; // o que já foi avisado em `onActive`
 
-  const redact = (s: string) => (secretValue ? s.split(secretValue).join("***") : s);
+  const redact = (s: string) => secrets.reduce((acc, v) => acc.split(v).join("***"), s);
 
   async function post(method: string, params: unknown, auth: boolean): Promise<PortaOneResponse> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -70,9 +82,48 @@ export function createPortaOneTransport(opts: PortaOneTransportOptions): PortaOn
     return data;
   }
 
+  /** Ordem das tentativas: a que se sabe que funciona (memória, depois a dica externa) e, só então, as demais. */
+  async function loginOrder(): Promise<number[]> {
+    let first = active;
+    if (first === undefined && list.length > 1 && opts.preferred) {
+      try {
+        const hint = await opts.preferred();
+        if (hint !== undefined && hint >= 0 && hint < list.length) {
+          first = hint;
+          reported = hint;
+        }
+      } catch {
+        // dica indisponível: segue a ordem normal
+      }
+    }
+    const all = list.map((_, i) => i);
+    return first === undefined ? all : [first, ...all.filter((i) => i !== first)];
+  }
+
   async function login(): Promise<void> {
-    const data = await post("Session/login", { login: loginName, ...secret }, false);
-    accessToken = data.access_token as string | undefined;
+    let refused: unknown;
+    for (const i of await loginOrder()) {
+      const { login: loginName, ...secret } = list[i];
+      try {
+        const data = await post("Session/login", { login: loginName, ...secret }, false);
+        accessToken = data.access_token as string | undefined;
+        active = i;
+        if (reported !== i) {
+          reported = i;
+          try {
+            await opts.onActive?.(i);
+          } catch {
+            // guardar o achado é só otimização
+          }
+        }
+        return;
+      } catch (err) {
+        // Só a recusa de credencial leva à próxima; rede, timeout ou erro do portal sobem na hora.
+        if (!(err instanceof PortaOneError && err.faultcode.startsWith(LOGIN_REFUSED))) throw err;
+        refused ??= err;
+      }
+    }
+    throw refused;
   }
 
   // Chamadas simultâneas (ex.: várias contas em paralelo) compartilham UM login. Sem isso, cada uma abriria

@@ -4,10 +4,10 @@ import { accessLocations, clients, invoices, poCustomers, syncRuns } from "@/db/
 import { runBilling } from "@/features/invoices/billing";
 import type { PoXdr } from "@/lib/portaone/types";
 import * as f from "../fixtures/xdrs";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 import { fakePo, memoryStorage } from "./helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 const READY = new Date("2026-11-01T09:00:00Z"); // 06:00 BRT do dia 1º: fechou outubro
 
 async function seedClient(name: string, iCustomer: number, over: Partial<typeof clients.$inferInsert> = {}, withLocation = true) {

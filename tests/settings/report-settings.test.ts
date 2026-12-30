@@ -6,9 +6,9 @@ import {
   saveReportSettings,
   toBranding,
 } from "@/features/settings/report-settings";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 
 describe("getReportSettings", () => {
   it("sem linha salva devolve os padrões da LigueSemParar", async () => {

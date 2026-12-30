@@ -10,9 +10,9 @@ import {
   revokeApiToken,
   verifyApiToken,
 } from "@/features/api-tokens/service";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 
 describe("createApiToken", () => {
   it("o token tem o formato vp_ + 43 caracteres base64url", async () => {

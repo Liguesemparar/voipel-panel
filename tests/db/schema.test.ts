@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { accessLocations, apiTokens, clients, franchiseSnapshots, poCustomers, xdrs } from "@/db/schema";
-import { useTestDb } from "./helpers";
+import { setupTestDb } from "./helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 
 async function seedCustomerAndClients() {
   await t.db.insert(poCustomers).values({ iCustomer: 15192, name: "Pos - REDE MODELO - 01 - Riviera" });

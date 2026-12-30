@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { accessLocations, clients, poCustomers, xdrs } from "@/db/schema";
 import { weeklyComparison } from "@/features/dashboard/weekly";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 const SAT_28_NOV = new Date("2026-11-28T15:00:00Z"); // sábado, 12:00 BRT
 
 let seq = 1;

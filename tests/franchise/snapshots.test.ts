@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createSnapshotStore, type SnapshotLine } from "@/features/franchise/snapshots";
 import type { FranchiseUsage } from "@/features/franchise/usage";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 
 const usage = (used: number): FranchiseUsage => ({
   used,

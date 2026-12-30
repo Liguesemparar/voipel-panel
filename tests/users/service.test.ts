@@ -10,9 +10,9 @@ import {
   updateUser,
   UserError,
 } from "@/features/users/service";
-import { useTestDb } from "../db/helpers";
+import { setupTestDb } from "../db/helpers";
 
-const t = useTestDb();
+const t = setupTestDb();
 const SECRET = "segredo-de-teste-com-mais-de-32-caracteres";
 const deps = () => ({ db: t.db, auth: createAuth(t.db, SECRET) });
 const input = (over: Partial<{ name: string; email: string; password: string; role: "admin" | "common" }> = {}) => ({

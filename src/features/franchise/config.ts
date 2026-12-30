@@ -2,6 +2,8 @@ export type DcConfig = {
   baseUrl: string;
   login: string;
   password: string;
+  /** Segunda senha do mesmo login (`PORTAONE_DC_ALTERNATIVE`): a senha do portal é trocada de tempos em tempos, alternando entre duas. */
+  alternativePassword?: string;
   /** Ids das contas (ex.: "linha-a-sip") cuja franquia aparece na home. */
   accounts: string[];
 };
@@ -21,6 +23,7 @@ export function readDcConfig(env: Env = process.env): DcConfigResult {
   const baseUrl = clean(env.PORTAONE_DC_BASE_URL);
   const login = clean(env.PORTAONE_DC_LOGIN);
   const password = clean(env.PORTAONE_DC_PASSWORD);
+  const alternative = clean(env.PORTAONE_DC_ALTERNATIVE);
   const accounts = [...new Set(clean(env.PORTAONE_DC_ACCOUNTS).split(/[\s,;]+/).filter(Boolean))];
 
   const missing = [
@@ -33,5 +36,12 @@ export function readDcConfig(env: Env = process.env): DcConfigResult {
   const invalid = baseUrl && !URL.canParse(baseUrl) ? ["PORTAONE_DC_BASE_URL"] : [];
 
   if (missing.length > 0 || invalid.length > 0) return { ok: false, missing, invalid };
-  return { ok: true, config: { baseUrl: baseUrl.replace(/\/+$/, ""), login, password, accounts } };
+  return { ok: true, config: {
+      baseUrl: baseUrl.replace(/\/+$/, ""),
+      login,
+      password,
+      alternativePassword: alternative && alternative !== password ? alternative : undefined,
+      accounts,
+    },
+  };
 }
