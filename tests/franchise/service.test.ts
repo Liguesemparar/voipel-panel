@@ -156,6 +156,27 @@ describe("createFranchiseService", () => {
   });
 });
 
+describe("createFranchiseService — conta bloqueada por excesso de logins", () => {
+  // O PortaBilling devolve outro código de falha quando bloqueia o login: tratar como falha comum (retry a cada 15 s) prolongaria o bloqueio.
+  const LOCKED = () => new PortaOneError("You have tried to log in to the system too many times. Please try to log in later.", "Server.Session.login_blocked");
+
+  it("é tratado como credencial recusada: pausa longa, sem insistir a cada 15 s", async () => {
+    const { service, calls, advance } = setup({ listError: LOCKED() });
+    expect(await service.get()).toMatchObject({ state: "unavailable", kind: "auth" });
+    advance(60_000);
+    await service.get();
+    expect(calls.list).toBe(1);
+    advance(10 * 60_000);
+    await service.get();
+    expect(calls.list).toBe(2);
+  });
+
+  it("reconhece o bloqueio pela mensagem mesmo se o código vier diferente", async () => {
+    const { service } = setup({ listError: new PortaOneError("You have tried to log in to the system too many times.", "Server.Whatever") });
+    expect(await service.get()).toMatchObject({ kind: "auth" });
+  });
+});
+
 describe("createFranchiseService — maxAgeMs por chamada", () => {
   it("com maxAgeMs menor que o TTL, uma leitura mais velha que isso é refeita (e a mais nova não)", async () => {
     const { service, calls, advance } = setup(); // TTL do serviço: 60 s

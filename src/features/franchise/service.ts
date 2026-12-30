@@ -36,7 +36,9 @@ type Options = {
   now?: () => number;
 };
 
-const isAuthFault = (err: unknown) => err instanceof PortaOneError && err.faultcode.startsWith("Server.Session.auth_failed");
+/** Credencial recusada OU conta bloqueada por excesso de tentativas ("too many times"): em ambos, insistir só piora. */
+const isAuthFault = (err: unknown) =>
+  err instanceof PortaOneError && (err.faultcode.startsWith("Server.Session.auth_failed") || /too many times/i.test(err.message));
 const describe = (err: unknown) => (err instanceof Error ? err.message : String(err)).slice(0, 200);
 
 /**
