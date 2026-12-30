@@ -5,18 +5,18 @@ vi.mock("@/db/client", () => ({ getDb: () => ({}) }));
 vi.mock("@/features/api-tokens/service", async (orig) => ({ ...(await orig<object>()), verifyApiToken: h.verify }));
 vi.mock("@/features/franchise", () => ({ getExternalFranchise: h.external }));
 
-import { GET } from "@/app/api/v1/franchise2/route";
+import { GET } from "@/app/api/v1/franchise/route";
 
 const BODY = { external: true, fetched_at: "2026-12-01T12:00:00.000Z", accounts: [{ account: "linha-a-sip", status: "ok", external: true }] };
 const call = (authorization?: string) =>
-  GET(new Request("http://x/api/v1/franchise2", { headers: authorization === undefined ? {} : { authorization } }));
+  GET(new Request("http://x/api/v1/franchise", { headers: authorization === undefined ? {} : { authorization } }));
 
 beforeEach(() => {
   h.verify.mockReset().mockResolvedValue({ id: "t1", name: "PBX" });
   h.external.mockReset().mockResolvedValue({ state: "ready", body: BODY });
 });
 
-describe("GET /api/v1/franchise2", () => {
+describe("GET /api/v1/franchise", () => {
   it("sem cabeçalho → 401 com WWW-Authenticate, sem consultar nada", async () => {
     const res = await call();
     expect(res.status).toBe(401);

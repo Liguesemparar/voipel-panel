@@ -141,7 +141,6 @@ A home mostra, para um conjunto fixo de linhas de **outro portal PortaBilling** 
 | `PORTAONE_DC_BASE_URL` | URL do portal DC, com a porta, ex.: `https://portal-dc.exemplo.com:8444` |
 | `PORTAONE_DC_LOGIN` | login do cliente no portal DC |
 | `PORTAONE_DC_PASSWORD` | senha desse login (o portal DC autentica por senha) |
-| `FRANCHISE_V1_LIVE` | (temporário) com `1`, `/api/v1/franchise` volta a consultar o portal. Sem ela, essa rota devolve lista vazia e a franquia real fica em `/api/v1/franchise2` (desvio criado enquanto o login do portal DC estava bloqueado) |
 | `API_TOKEN_HASHES` | (opcional) hashes SHA-256 de tokens da API externa que valem **sem banco e sem Redis**, separados por vírgula. Gere com `printf '%s' 'vp_SEU_TOKEN' \| shasum -a 256` (só o hash vai para a variável, nunca o token). Esses tokens não aparecem em Configurações e só se revogam tirando o hash e reimplantando |
 | `PORTAONE_DC_ALTERNATIVE` | (opcional) a outra senha do mesmo login. A senha do portal DC é trocada de tempos em tempos, alternando entre duas: com as duas cadastradas, o painel usa a que funciona e, ao ver uma recusada, passa para a outra e **lembra** qual funcionou (memória do processo + Redis, se houver), sem insistir na recusada. Só a posição é guardada, nunca a senha |
 | `PORTAONE_DC_ACCOUNTS` | ids das linhas, separados por vírgula, ex.: `linha-a-sip,linha-b-sip,linha-c-sip` |

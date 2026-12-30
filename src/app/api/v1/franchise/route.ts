@@ -1,12 +1,30 @@
-import { handleFranchise } from "@/features/franchise/route-handler";
+import { getDb } from "@/db/client";
+import { authenticateApiToken, parseStaticTokenHashes } from "@/features/api-tokens/authenticate";
+import { parseBearer, verifyApiToken } from "@/features/api-tokens/service";
+import { getExternalFranchise } from "@/features/franchise";
+import { createJsonCacheFromEnv } from "@/lib/json-cache";
 
 export const dynamic = "force-dynamic";
 
+const NO_STORE = { "Cache-Control": "no-store" };
+const fail = (error: string, status: number, headers: Record<string, string> = {}) =>
+  Response.json({ error }, { status, headers: { ...NO_STORE, ...headers } });
+
 /**
- * TEMPORÁRIO: esta rota devolve a lista vazia (sem consultar o portal DC) enquanto o login do portal está bloqueado,
- * para o PBX, que consulta sem parar, não ficar gerando tentativas. O comportamento completo está em `/api/v1/franchise2`.
- * Para voltar ao normal, defina `FRANCHISE_V1_LIVE=1` (e reimplante) ou remova este desvio.
+ * Franquia de minutos das linhas do portal DC, para o PBX decidir quando uma linha falha.
+ * Autenticada por token (`Authorization: Bearer`), criado em Configurações → API externa. O `proxy.ts` não
+ * intercepta `/api/v1`, então a checagem do token é daqui.
  */
 export async function GET(req: Request) {
-  return handleFranchise(req, { blank: process.env.FRANCHISE_V1_LIVE !== "1" });
+  const token = parseBearer(req.headers.get("authorization"));
+  const auth = token
+    ? await authenticateApiToken(token, { verify: () => verifyApiToken(getDb(), token), cache: createJsonCacheFromEnv(), staticHashes: parseStaticTokenHashes(process.env.API_TOKEN_HASHES) })
+    : ({ state: "invalid" } as const);
+  if (auth.state === "unavailable") return fail("Banco de dados indisponível; tente novamente.", 503);
+  if (auth.state === "invalid") return fail("Token inválido ou ausente.", 401, { "WWW-Authenticate": "Bearer" });
+
+  const data = await getExternalFranchise();
+  if (data.state === "not-configured") return fail("Portal DC não configurado.", 503);
+  if (data.state === "unavailable") return fail("Dados indisponíveis.", 503);
+  return Response.json(data.body, { headers: NO_STORE });
 }
